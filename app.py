@@ -11,7 +11,9 @@ import json
 import logging
 import math
 import os
+import platform
 from functools import lru_cache
+from importlib.metadata import version
 
 import gradio as gr
 import joblib
@@ -31,6 +33,10 @@ FEATURE_SPECS = {
 }
 
 
+class PredictionInputError(ValueError):
+    """A visitor supplied an invalid input."""
+
+
 @lru_cache(maxsize=1)
 def load_artifacts():
     """Load trusted local artifacts on first prediction, not module import."""
@@ -46,15 +52,22 @@ def load_artifacts():
         "preprocessor_sha256"
     ] != sha256(PREPROCESSOR_PATH):
         raise ValueError("Model files and details do not match. Retrain the model.")
+    if platform.python_version_tuple()[:2] != tuple(metadata["python"].split(".")[:2]):
+        raise RuntimeError("Use the Python version documented in .python-version.")
+    for package, expected in metadata["packages"].items():
+        if version(package) != expected:
+            raise RuntimeError(
+                f"{package} version differs from training. Install requirements.lock."
+            )
     return joblib.load(MODEL_PATH), joblib.load(PREPROCESSOR_PATH)
 
 
 def predict(*values: float) -> tuple[str, dict[str, float]]:
     """Return the predicted class and per-class probabilities for one candidate."""
     if len(values) != len(FEATURE_COLUMNS):
-        raise ValueError("Provide exactly five transit features.")
+        raise PredictionInputError("Provide exactly five transit features.")
     if any(not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in values):
-        raise ValueError("Transit features must be finite, positive numbers.")
+        raise PredictionInputError("Transit features must be finite, positive numbers.")
     model, preprocessor = load_artifacts()
     row = pd.DataFrame([dict(zip(FEATURE_COLUMNS, values))], columns=FEATURE_COLUMNS)
     X = preprocessor.transform(row)
@@ -82,7 +95,7 @@ def predict_for_ui(*values):
                 " Outside the training range: " + ", ".join(outside) + ". Interpret cautiously."
             )
         return "Predicted catalogue class: " + prediction, probabilities, message
-    except (ValueError, TypeError) as exc:
+    except PredictionInputError as exc:
         raise gr.Error(
             "Enter a positive number in every field. If the issue persists, contact the app owner."
         ) from exc

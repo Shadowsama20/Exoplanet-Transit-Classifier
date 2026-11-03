@@ -163,7 +163,9 @@ The `CI` GitHub Actions workflow runs on pushes and pull requests, and can also 
 started manually from the Actions tab. It installs `requirements-dev.lock` on
 Python 3.12, checks dependency compatibility, and runs `make lint` and `make test`.
 The tests use synthetic fixture data and temporary artifacts; CI does not download
-NASA data or use existing model files. No repository secrets are required.
+NASA data. It also verifies a prediction using the committed deployment model and
+metadata, so missing or incompatible release artifacts fail CI. No repository secrets
+are required.
 
 Real-data validation is a separate integration step. After enabling access to
 `exoplanetarchive.ipac.caltech.edu`, run:

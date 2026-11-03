@@ -206,3 +206,33 @@ def test_failed_training_preserves_previous_bundle(tmp_path, monkeypatch):
         train.main()
     assert model.read_bytes() == b"previous-model"
     assert preprocessor.read_bytes() == b"previous-preprocessor"
+
+
+def test_committed_deployment_bundle():
+    """CI must catch missing or incompatible production artifacts too."""
+    import app
+
+    app.load_artifacts.cache_clear()
+    try:
+        label, scores, explanation = app.predict_for_ui(10, 3, 500, 2.3, 800)
+        assert label.startswith("Predicted catalogue class:")
+        assert sum(scores.values()) == pytest.approx(1)
+        assert "Model " in explanation
+    finally:
+        app.load_artifacts.cache_clear()
+
+
+def test_incompatible_model_is_not_reported_as_bad_input(monkeypatch):
+    import gradio as gr
+
+    import app
+
+    app.load_artifacts.cache_clear()
+    monkeypatch.setattr(app, "version", lambda package: "incompatible")
+    try:
+        with pytest.raises(RuntimeError, match="version differs"):
+            app.load_artifacts()
+        with pytest.raises(gr.Error, match="temporarily unavailable"):
+            app.predict_for_ui(10, 3, 500, 2.3, 800)
+    finally:
+        app.load_artifacts.cache_clear()

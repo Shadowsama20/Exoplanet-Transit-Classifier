@@ -148,3 +148,25 @@ files produced by trusted sources.
 In restricted cloud environments allow `exoplanetarchive.ipac.caltech.edu` for data
 and PyPI package hosts for installation. If home cache directories are read-only,
 set `MPLCONFIGDIR` and `XDG_CACHE_HOME` to writable directories. No API keys are needed.
+
+## Continuous integration
+
+The `CI` GitHub Actions workflow runs on pushes and pull requests, and can also be
+started manually from the Actions tab. It installs `requirements-dev.lock` on
+Python 3.12, checks dependency compatibility, and runs `make lint` and `make test`.
+The tests use synthetic fixture data and temporary artifacts; CI does not download
+NASA data or use existing model files. No repository secrets are required.
+
+Real-data validation is a separate integration step. After enabling access to
+`exoplanetarchive.ipac.caltech.edu`, run:
+
+```bash
+make fetch
+make train
+make evaluate
+```
+
+Inspect the download counts, held-out classification report and ROC-AUC, and the
+charts in `results/`. Dataset contents can change, so the README's historical
+metrics are a reference rather than an enforced passing threshold. A successful
+CI run alone does not validate the current real-data model.

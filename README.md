@@ -1,5 +1,7 @@
 # Kepler Exoplanet Transit Classifier
 
+[![CI](https://github.com/Shadowsama20/Exoplanet-Transit-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Shadowsama20/Exoplanet-Transit-Classifier/actions/workflows/ci.yml)
+
 A machine learning pipeline that classifies Kepler transit candidates as
 **CONFIRMED** planets (label 1) or **FALSE POSITIVES** (label 0) with a
 RandomForest classifier.
@@ -8,6 +10,10 @@ RandomForest classifier.
 Objects of Interest (KOI) table from the NASA Exoplanet Archive. It was
 trained on 7,587 labelled candidates, and on the held-out 20% test split it
 reaches a **ROC-AUC of 0.958** and **89.7% accuracy**.
+
+## App preview
+
+![Kepler classifier showing an illustrative prediction](docs/app-preview.png)
 
 ## Features
 
@@ -46,7 +52,7 @@ src/train.py                      Training and evaluation metrics
 src/evaluate.py                   Charts for the saved model
 app.py                            Gradio interface
 data/                             Dataset (git-ignored; folder kept via .gitkeep)
-models/                           Saved model and preprocessor (git-ignored)
+models/                           Tracked deployment model, preprocessor and metadata
 results/                          Generated charts (git-ignored)
 requirements.txt                  Python dependencies
 ```
@@ -105,7 +111,9 @@ file; the mock file is only for experiments and tests.
 
 ## License
 
-Not specified yet.
+Original project code is available under **MIT OR Apache-2.0**, at your choice.
+See [LICENSE](LICENSE), [MIT](LICENSE-MIT), and [Apache 2.0](LICENSE-APACHE).
+NASA data and third-party dependencies retain their own terms.
 
 ## Development standards
 
@@ -170,3 +178,24 @@ Inspect the download counts, held-out classification report and ROC-AUC, and the
 charts in `results/`. Dataset contents can change, so the README's historical
 metrics are a reference rather than an enforced passing threshold. A successful
 CI run alone does not validate the current real-data model.
+
+## Model reliability and tracking
+
+This is an educational catalogue classifier, not a planet discovery or confirmation
+system. A predicted CONFIRMED class means the inputs resemble that catalogue class;
+it does not establish that a planet exists. Scores are uncalibrated. Catalogue
+selection effects and related candidates from the same star can inflate random-split
+performance. See the [model card](docs/MODEL_CARD.md) for results and limitations.
+
+Each training run writes `models/metadata.json`: data checksum and source record,
+training time, code revision and source hashes, dependency versions, model checksums,
+feature ranges, split settings, and held-out metrics. The app verifies the checksums
+before loading artifacts. Retrain to migrate older artifacts without metadata.
+
+Evaluation rejects changed data or mismatched artifacts. It writes `results/metrics.json`
+with class metrics, confusion matrix, Brier score, log loss, majority-class baseline,
+and a duplicate-row audit. `results/calibration.png` visualizes score reliability;
+it does not calibrate the model. Full star-grouped and external validation remain
+future work because star identifiers are absent from the current dataset.
+
+See [Render deployment](docs/DEPLOYMENT.md) and [contribution guidance](CONTRIBUTING.md).

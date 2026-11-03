@@ -9,6 +9,7 @@ Usage (from the project root):
     python -m src.evaluate
 """
 
+import json
 import logging
 
 import joblib
@@ -23,6 +24,8 @@ from sklearn.model_selection import train_test_split  # noqa: E402
 
 from src.cli import run
 from src.config import (  # noqa: E402
+    DATA_PATH,
+    METADATA_PATH,
     MODEL_PATH,
     PREPROCESSOR_PATH,
     RANDOM_STATE,
@@ -30,6 +33,7 @@ from src.config import (  # noqa: E402
     TEST_SIZE,
 )
 from src.data_loader import FEATURE_COLUMNS, load_raw  # noqa: E402
+from src.reporting import metrics, sha256, write_json
 
 logger = logging.getLogger(__name__)
 ROC_PATH = RESULTS_DIR / "roc_curve.png"
@@ -37,14 +41,28 @@ IMPORTANCE_PATH = RESULTS_DIR / "feature_importance.png"
 
 
 def main() -> None:
+    if not METADATA_PATH.exists():
+        raise ValueError("Model metadata missing. Run python -m src.train first.")
+    metadata = json.loads(METADATA_PATH.read_text())
+    if metadata["dataset"]["sha256"] != sha256(DATA_PATH):
+        raise ValueError("Dataset changed since training. Retrain before evaluating.")
+    for path, key in [(MODEL_PATH, "model_sha256"), (PREPROCESSOR_PATH, "preprocessor_sha256")]:
+        if metadata["artifacts"][key] != sha256(path):
+            raise ValueError("Model artifacts do not match metadata. Retrain before evaluating.")
     model = joblib.load(MODEL_PATH)
     preprocessor = joblib.load(PREPROCESSOR_PATH)
 
     # Same split as train.py, so the evaluation set is the true held-out test set.
     X, y = load_raw()
-    _, X_test_raw, _, y_test = train_test_split(
+    X_train_raw, X_test_raw, _, y_test = train_test_split(
         X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y
     )
+    # Recreate the recorded split, never silently evaluate a different split.
+    if (
+        metadata["training"]["random_state"] != RANDOM_STATE
+        or metadata["training"]["test_size"] != TEST_SIZE
+    ):
+        raise ValueError("Split settings changed. Retrain before evaluating.")
     X_test = preprocessor.transform(X_test_raw)  # transform only; never refit
 
     y_proba = model.predict_proba(X_test)[:, 1]
@@ -52,6 +70,28 @@ def main() -> None:
     logger.info("ROC-AUC (test set): %.4f", auc)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    scores = metrics(y_test, model.predict(X_test), y_proba)
+    train_rows = set(map(tuple, X_train_raw.astype(object).fillna("<missing>").to_numpy()))
+    test_rows = list(map(tuple, X_test_raw.astype(object).fillna("<missing>").to_numpy()))
+    scores["audit"] = {
+        "duplicate_feature_rows": int(X.duplicated().sum()),
+        "test_rows_matching_train_features": sum(row in train_rows for row in test_rows),
+        "star_grouped_validation": "not available: dataset does not retain star identifiers",
+    }
+    scores["model_version"] = metadata["model_version"]
+    scores["dataset_sha256"] = metadata["dataset"]["sha256"]
+    scores["majority_class_accuracy"] = float(y_test.value_counts(normalize=True).max())
+    write_json(RESULTS_DIR / "metrics.json", scores)
+
+    from sklearn.calibration import CalibrationDisplay
+
+    fig, ax = plt.subplots(figsize=(6, 6))
+    CalibrationDisplay.from_predictions(y_test, y_proba, n_bins=10, ax=ax)
+    ax.set_title("Reliability of uncalibrated model scores")
+    fig.tight_layout()
+    fig.savefig(RESULTS_DIR / "calibration.png", dpi=150)
+    plt.close(fig)
 
     # ROC curve
     fig, ax = plt.subplots(figsize=(6, 6))

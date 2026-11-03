@@ -9,6 +9,7 @@ Usage (from the project root):
 """
 
 import logging
+from datetime import datetime, timezone
 from io import StringIO
 
 import pandas as pd
@@ -17,6 +18,7 @@ import requests
 from src.cli import run
 from src.config import DATA_PATH as OUTPUT_PATH
 from src.config import FEATURE_COLUMNS
+from src.reporting import sha256, write_json
 
 logger = logging.getLogger(__name__)
 DISPOSITION_COLUMN = "koi_disposition"
@@ -58,6 +60,17 @@ def main() -> None:
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     cleaned.to_csv(OUTPUT_PATH, index=False)
+    write_json(
+        OUTPUT_PATH.with_suffix(".source.json"),
+        {
+            "url": TAP_URL,
+            "query": build_query(),
+            "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
+            "sha256": sha256(OUTPUT_PATH),
+            "raw_rows": len(raw),
+            "labelled_rows": len(cleaned),
+        },
+    )
     logger.info("Wrote %s rows to %s", len(cleaned), OUTPUT_PATH)
 
 

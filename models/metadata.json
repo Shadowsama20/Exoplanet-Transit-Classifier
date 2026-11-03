@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "model_version": "5289f37d7180",
+  "trained_at_utc": "2026-11-03T19:26:25.951045+00:00",
+  "code": {
+    "commit": "aa7611cdf3f273c091d26d4339730fb1ac99e68e",
+    "working_tree_dirty": true,
+    "source_sha256": {
+      "app.py": "e00256d4f9878da04a75482cd2fbbf4cf7d54387a480c3897568728f560ea6c6",
+      "scripts/__init__.py": "828a86f298feb1c2b3b4e825230a2a24e37b2f53e36feb0f5653bd0e5c26cea8",
+      "scripts/fetch_nasa_kepler.py": "bd35e9ac59b22706c11db10bd5048425f8b2f2aa61cb5bc9bb0faaf024af9c8f",
+      "scripts/generate_mock_kepler.py": "0b7c23bce55568b8ea26b851c90c8c4595390ed652476f75198c8bca3a73174e",
+      "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "src/cli.py": "c257c077f33ace945eed0e8242fe75c276eae11c4e05b65dfec1ae5d1bb52c91",
+      "src/config.py": "da99f812a36ef633dd6061af3fe2ed5432f9e11d79a8f8f5cd9c923dea8aaead",
+      "src/data_loader.py": "ceba0dc132d50626188fa9c11f34921d76a0b96e3b6560c1f2bdcae4bffd7037",
+      "src/evaluate.py": "b72ebf0afd5a470a8bd42ebd080c948c188c5dc3e240b4f5ed67527859983b2a",
+      "src/reporting.py": "e348719c9c520c2e2542ecde678d89307069aeb56bb8402cb6e94046eb537be4",
+      "src/train.py": "5464c22926bd39b9d6a5a605a187b154a80916f7d0f0758007ce7e0619dc23a4"
+    }
+  },
+  "python": "3.12.14",
+  "packages": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0"
+  },
+  "features": [
+    "koi_period",
+    "koi_duration",
+    "koi_depth",
+    "koi_prad",
+    "koi_teq"
+  ],
+  "labels": {
+    "0": "FALSE POSITIVE",
+    "1": "CONFIRMED"
+  },
+  "dataset": {
+    "file": "kepler_data.csv",
+    "sha256": "38663a48af7e52b892d7d34fe83478a5dbcf2d9a287cab48977d370b53f23cdc",
+    "source": {
+      "url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
+      "query": "select koi_period, koi_duration, koi_depth, koi_prad, koi_teq, koi_disposition from cumulative",
+      "downloaded_at_utc": "2026-11-03T19:25:04.963873+00:00",
+      "sha256": "38663a48af7e52b892d7d34fe83478a5dbcf2d9a287cab48977d370b53f23cdc",
+      "raw_rows": 9564,
+      "labelled_rows": 7587
+    },
+    "rows": 7587,
+    "class_counts": {
+      "0": 4839,
+      "1": 2748
+    },
+    "missing_counts": {
+      "koi_period": 0,
+      "koi_duration": 0,
+      "koi_depth": 259,
+      "koi_prad": 259,
+      "koi_teq": 259
+    }
+  },
+  "training": {
+    "random_state": 42,
+    "test_size": 0.2,
+    "n_estimators": 300,
+    "train_rows": 6069,
+    "test_rows": 1518,
+    "split": "stratified random candidates"
+  },
+  "artifacts": {
+    "model_sha256": "5289f37d71809750ab0ba649a3460e854fcd99613f8b7932f4f243198dba4876",
+    "preprocessor_sha256": "c439e186ec26f67e859d257041bf9626f17ba97f3c837fc5dd1d3bae8fe0c223"
+  },
+  "test_metrics": {
+    "accuracy": 0.8965744400527009,
+    "roc_auc": 0.9575216003005259,
+    "brier_score": 0.07675802225150051,
+    "log_loss": 0.2507321889514508,
+    "confusion_matrix_labels": [
+      0,
+      1
+    ],
+    "confusion_matrix": [
+      [
+        878,
+        90
+      ],
+      [
+        67,
+        483
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 0.9291005291005291,
+        "recall": 0.9070247933884298,
+        "f1-score": 0.9179299529534762,
+        "support": 968.0
+      },
+      "1": {
+        "precision": 0.8429319371727748,
+        "recall": 0.8781818181818182,
+        "f1-score": 0.8601959038290294,
+        "support": 550.0
+      },
+      "accuracy": 0.8965744400527009,
+      "macro avg": {
+        "precision": 0.8860162331366519,
+        "recall": 0.8926033057851239,
+        "f1-score": 0.8890629283912528,
+        "support": 1518.0
+      },
+      "weighted avg": {
+        "precision": 0.8978800247788791,
+        "recall": 0.8965744400527009,
+        "f1-score": 0.8970118192127348,
+        "support": 1518.0
+      }
+    }
+  },
+  "feature_ranges": {
+    "koi_period": {
+      "min": 0.241842544,
+      "max": 1071.232624
+    },
+    "koi_duration": {
+      "min": 0.1046,
+      "max": 138.54
+    },
+    "koi_depth": {
+      "min": 0.8,
+      "max": 1541400.0
+    },
+    "koi_prad": {
+      "min": 0.08,
+      "max": 200346.0
+    },
+    "koi_teq": {
+      "min": 92.0,
+      "max": 14667.0
+    }
+  },
+  "limitations": [
+    "Random candidate split is not a star-grouped or external validation.",
+    "Probabilities are uncalibrated model scores, not discovery confidence.",
+    "KOI catalogue features and labels may encode selection effects."
+  ]
+}

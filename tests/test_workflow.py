@@ -89,10 +89,14 @@ def test_train_evaluate_and_predict(tmp_path, monkeypatch):
     monkeypatch.setattr(train, "MODELS_DIR", tmp_path)
     monkeypatch.setattr(train, "MODEL_PATH", model)
     monkeypatch.setattr(train, "PREPROCESSOR_PATH", preprocessor)
+    monkeypatch.setattr(train, "DATA_PATH", FIXTURE)
+    monkeypatch.setattr(train, "METADATA_PATH", tmp_path / "metadata.json")
     train.main()
     assert set(joblib.load(model).classes_) == {0, 1}
     for name, value in [
         ("MODEL_PATH", model),
+        ("METADATA_PATH", tmp_path / "metadata.json"),
+        ("DATA_PATH", FIXTURE),
         ("PREPROCESSOR_PATH", preprocessor),
         ("RESULTS_DIR", tmp_path),
         ("ROC_PATH", tmp_path / "roc.png"),
@@ -101,8 +105,18 @@ def test_train_evaluate_and_predict(tmp_path, monkeypatch):
         monkeypatch.setattr(evaluate, name, value)
     monkeypatch.setattr(evaluate, "load_raw", lambda: load_raw(FIXTURE))
     evaluate.main()
+    import json
+
+    report = json.loads((tmp_path / "metadata.json").read_text())
+    assert report["dataset"]["rows"] == 80
+    assert report["training"]["train_rows"] == 64
+    scores = json.loads((tmp_path / "metrics.json").read_text())
+    assert 0 <= scores["brier_score"] <= 1
+    assert sum(map(sum, scores["confusion_matrix"])) == 16
+    assert (tmp_path / "calibration.png").exists()
     assert (tmp_path / "roc.png").read_bytes().startswith(b"\x89PNG")
     assert (tmp_path / "importance.png").read_bytes().startswith(b"\x89PNG")
+    monkeypatch.setattr(app, "METADATA_PATH", tmp_path / "metadata.json")
     monkeypatch.setattr(app, "MODEL_PATH", model)
     monkeypatch.setattr(app, "PREPROCESSOR_PATH", preprocessor)
     app.load_artifacts.cache_clear()
@@ -111,7 +125,21 @@ def test_train_evaluate_and_predict(tmp_path, monkeypatch):
         assert prediction in probabilities
         assert sum(probabilities.values()) == pytest.approx(1)
         assert all(0 <= p <= 1 for p in probabilities.values())
+        ui_result = app.predict_for_ui(10, 3, 500, 2.3, 800)
+        assert report["model_version"] in ui_result[2]
         assert app.build_interface() is not None
+        changed_data = tmp_path / "changed.csv"
+        changed_data.write_bytes(FIXTURE.read_bytes() + b"\n")
+        monkeypatch.setattr(evaluate, "DATA_PATH", changed_data)
+        with pytest.raises(ValueError, match="Dataset changed"):
+            evaluate.main()
+        monkeypatch.setattr(evaluate, "DATA_PATH", FIXTURE)
+        model.write_bytes(model.read_bytes() + b"changed")
+        app.load_artifacts.cache_clear()
+        with pytest.raises(ValueError, match="do not match"):
+            app.load_artifacts()
+        with pytest.raises(ValueError, match="do not match"):
+            evaluate.main()
     finally:
         app.load_artifacts.cache_clear()
 
@@ -133,3 +161,48 @@ def test_missing_model_has_actionable_error(tmp_path, monkeypatch):
     app.load_artifacts.cache_clear()
     with pytest.raises(FileNotFoundError, match="python -m src.train"):
         app.load_artifacts()
+
+
+def test_ui_invalid_input_is_friendly():
+    import gradio as gr
+
+    import app
+
+    with pytest.raises(gr.Error, match="positive number"):
+        app.predict_for_ui(0, 2, 3, 4, 5)
+
+
+def test_source_digest_mismatch_is_rejected(tmp_path):
+    from src.reporting import provenance, write_json
+
+    data = tmp_path / "data.csv"
+    data.write_bytes(FIXTURE.read_bytes())
+    write_json(data.with_suffix(".source.json"), {"sha256": "incorrect"})
+    artifact = tmp_path / "model"
+    artifact.write_bytes(b"fixture")
+    X, y = load_raw(data)
+    with pytest.raises(ValueError, match="source record"):
+        provenance(data, X, y, artifact, artifact, {}, {})
+
+
+def test_failed_training_preserves_previous_bundle(tmp_path, monkeypatch):
+    from src import train
+    from src.reporting import write_json
+
+    data = tmp_path / "data.csv"
+    data.write_bytes(FIXTURE.read_bytes())
+    write_json(data.with_suffix(".source.json"), {"sha256": "stale"})
+    model = tmp_path / "model.joblib"
+    preprocessor = tmp_path / "preprocessor.joblib"
+    model.write_bytes(b"previous-model")
+    preprocessor.write_bytes(b"previous-preprocessor")
+    monkeypatch.setattr(train, "DATA_PATH", data)
+    monkeypatch.setattr(train, "load_raw", lambda: load_raw(data))
+    monkeypatch.setattr(train, "MODELS_DIR", tmp_path)
+    monkeypatch.setattr(train, "MODEL_PATH", model)
+    monkeypatch.setattr(train, "PREPROCESSOR_PATH", preprocessor)
+    monkeypatch.setattr(train, "METADATA_PATH", tmp_path / "metadata.json")
+    with pytest.raises(ValueError, match="source record"):
+        train.main()
+    assert model.read_bytes() == b"previous-model"
+    assert preprocessor.read_bytes() == b"previous-preprocessor"

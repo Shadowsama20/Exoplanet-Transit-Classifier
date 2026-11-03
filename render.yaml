@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: exoplanet-transit-classifier
+    runtime: python
+    buildCommand: pip install -r requirements.lock && python -c "from app import load_artifacts; load_artifacts()"
+    startCommand: python app.py
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.14
+      - key: GRADIO_ANALYTICS_ENABLED
+        value: "False"

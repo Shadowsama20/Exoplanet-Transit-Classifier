@@ -6,6 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "exoplanet-transit-classifier"
 version = "0.1.0"
 description = "Kepler transit classification with a RandomForest and Gradio"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE", "LICENSE-MIT", "LICENSE-APACHE"]
 requires-python = ">=3.12,<3.13"
 dynamic = ["dependencies"]
 

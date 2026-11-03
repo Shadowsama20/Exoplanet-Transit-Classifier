@@ -7,6 +7,8 @@ Usage (from the project root):
     python app.py
 """
 
+import json
+import logging
 import math
 import os
 from functools import lru_cache
@@ -15,8 +17,9 @@ import gradio as gr
 import joblib
 import pandas as pd
 
-from src.config import LABELS, MODEL_PATH, PREPROCESSOR_PATH
+from src.config import LABELS, METADATA_PATH, MODEL_PATH, PREPROCESSOR_PATH
 from src.data_loader import FEATURE_COLUMNS
+from src.reporting import sha256
 
 # Input ranges and defaults per feature: (label, min, max, step, default, unit).
 FEATURE_SPECS = {
@@ -34,6 +37,15 @@ def load_artifacts():
     for path in (MODEL_PATH, PREPROCESSOR_PATH):
         if not path.is_file():
             raise FileNotFoundError(f"{path} not found. Run python -m src.train first.")
+    if not METADATA_PATH.is_file():
+        raise FileNotFoundError(
+            "Model details are missing. Train the model before starting the app."
+        )
+    metadata = json.loads(METADATA_PATH.read_text())
+    if metadata["artifacts"]["model_sha256"] != sha256(MODEL_PATH) or metadata["artifacts"][
+        "preprocessor_sha256"
+    ] != sha256(PREPROCESSOR_PATH):
+        raise ValueError("Model files and details do not match. Retrain the model.")
     return joblib.load(MODEL_PATH), joblib.load(PREPROCESSOR_PATH)
 
 
@@ -41,8 +53,8 @@ def predict(*values: float) -> tuple[str, dict[str, float]]:
     """Return the predicted class and per-class probabilities for one candidate."""
     if len(values) != len(FEATURE_COLUMNS):
         raise ValueError("Provide exactly five transit features.")
-    if any(v is None or not math.isfinite(v) or v < 0 for v in values):
-        raise ValueError("Transit features must be finite, non-negative numbers.")
+    if any(not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in values):
+        raise ValueError("Transit features must be finite, positive numbers.")
     model, preprocessor = load_artifacts()
     row = pd.DataFrame([dict(zip(FEATURE_COLUMNS, values))], columns=FEATURE_COLUMNS)
     X = preprocessor.transform(row)
@@ -54,13 +66,39 @@ def predict(*values: float) -> tuple[str, dict[str, float]]:
     return prediction, probs
 
 
+def predict_for_ui(*values):
+    """Display helpful errors without exposing server paths to visitors."""
+    try:
+        prediction, probabilities = predict(*values)
+        metadata = json.loads(METADATA_PATH.read_text())
+        outside = [
+            FEATURE_SPECS[c][0]
+            for c, v in zip(FEATURE_COLUMNS, values)
+            if not metadata["feature_ranges"][c]["min"] <= v <= metadata["feature_ranges"][c]["max"]
+        ]
+        message = f"Model {metadata['model_version']} · This is a model suggestion, not confirmation of a planet."
+        if outside:
+            message += (
+                " Outside the training range: " + ", ".join(outside) + ". Interpret cautiously."
+            )
+        return "Predicted catalogue class: " + prediction, probabilities, message
+    except (ValueError, TypeError) as exc:
+        raise gr.Error(
+            "Enter a positive number in every field. If the issue persists, contact the app owner."
+        ) from exc
+    except Exception as exc:
+        logging.exception("Prediction failed")
+        raise gr.Error("The model is temporarily unavailable. Please try again later.") from exc
+
+
 def build_interface() -> gr.Blocks:
     with gr.Blocks(title="Kepler Transit Classifier") as demo:
         gr.Markdown(
             "# Kepler Transit Classifier\n"
             "Enter the five transit features for one candidate. The model predicts "
-            "whether it is a **CONFIRMED** planet or a **FALSE POSITIVE**. "
-            "The model is trained on real NASA telescope data."
+            "which catalogue class the candidate resembles: **CONFIRMED** or **FALSE POSITIVE**. "
+            "This educational tool cannot confirm a new planet. Scores are not calibrated "
+            "probabilities that a planet exists."
         )
 
         inputs = []
@@ -90,9 +128,20 @@ def build_interface() -> gr.Blocks:
             predict_button = gr.Button("Classify", variant="primary")
         with gr.Row():
             prediction_box = gr.Textbox(label="Prediction", interactive=False)
-            confidence = gr.Label(label="Confidence", num_top_classes=2)
+            confidence = gr.Label(label="Model scores (uncalibrated)", num_top_classes=2)
 
-        predict_button.click(fn=predict, inputs=inputs, outputs=[prediction_box, confidence])
+        explanation = gr.Markdown()
+        gr.Examples(
+            examples=[[10, 3, 500, 2.3, 800], [2, 5, 50000, 30, 1600]],
+            inputs=inputs,
+            label="Example inputs (illustrative, not verified objects)",
+        )
+        predict_button.click(
+            fn=predict_for_ui,
+            inputs=inputs,
+            outputs=[prediction_box, confidence, explanation],
+            api_name="predict",
+        )
 
     return demo
 

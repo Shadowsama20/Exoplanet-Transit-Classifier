@@ -1,0 +1,55 @@
+{
+  "accuracy": 0.8965744400527009,
+  "roc_auc": 0.9575216003005259,
+  "brier_score": 0.07675802225150051,
+  "log_loss": 0.2507321889514508,
+  "confusion_matrix_labels": [
+    0,
+    1
+  ],
+  "confusion_matrix": [
+    [
+      878,
+      90
+    ],
+    [
+      67,
+      483
+    ]
+  ],
+  "classification_report": {
+    "0": {
+      "precision": 0.9291005291005291,
+      "recall": 0.9070247933884298,
+      "f1-score": 0.9179299529534762,
+      "support": 968.0
+    },
+    "1": {
+      "precision": 0.8429319371727748,
+      "recall": 0.8781818181818182,
+      "f1-score": 0.8601959038290294,
+      "support": 550.0
+    },
+    "accuracy": 0.8965744400527009,
+    "macro avg": {
+      "precision": 0.8860162331366519,
+      "recall": 0.8926033057851239,
+      "f1-score": 0.8890629283912528,
+      "support": 1518.0
+    },
+    "weighted avg": {
+      "precision": 0.8978800247788791,
+      "recall": 0.8965744400527009,
+      "f1-score": 0.8970118192127348,
+      "support": 1518.0
+    }
+  },
+  "audit": {
+    "duplicate_feature_rows": 0,
+    "test_rows_matching_train_features": 0,
+    "star_grouped_validation": "not available: dataset does not retain star identifiers"
+  },
+  "model_version": "5289f37d7180",
+  "dataset_sha256": "38663a48af7e52b892d7d34fe83478a5dbcf2d9a287cab48977d370b53f23cdc",
+  "majority_class_accuracy": 0.6376811594202898
+}

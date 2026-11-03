@@ -6,10 +6,10 @@ same 80/20 split used in train.py, and writes two charts to results/:
     feature_importance.png   RandomForest impurity-based feature importances
 
 Usage (from the project root):
-    python src/evaluate.py
+    python -m src.evaluate
 """
 
-from pathlib import Path
+import logging
 
 import joblib
 import matplotlib
@@ -21,11 +21,17 @@ import matplotlib.pyplot as plt  # noqa: E402
 from sklearn.metrics import RocCurveDisplay, roc_auc_score  # noqa: E402
 from sklearn.model_selection import train_test_split  # noqa: E402
 
-from data_loader import FEATURE_COLUMNS, load_raw  # noqa: E402
-from train import MODEL_PATH, PREPROCESSOR_PATH, RANDOM_STATE, TEST_SIZE  # noqa: E402
+from src.cli import run
+from src.config import (  # noqa: E402
+    MODEL_PATH,
+    PREPROCESSOR_PATH,
+    RANDOM_STATE,
+    RESULTS_DIR,
+    TEST_SIZE,
+)
+from src.data_loader import FEATURE_COLUMNS, load_raw  # noqa: E402
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-RESULTS_DIR = PROJECT_ROOT / "results"
+logger = logging.getLogger(__name__)
 ROC_PATH = RESULTS_DIR / "roc_curve.png"
 IMPORTANCE_PATH = RESULTS_DIR / "feature_importance.png"
 
@@ -43,7 +49,7 @@ def main() -> None:
 
     y_proba = model.predict_proba(X_test)[:, 1]
     auc = roc_auc_score(y_test, y_proba)
-    print(f"ROC-AUC (test set): {auc:.4f}")
+    logger.info("ROC-AUC (test set): %.4f", auc)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -68,9 +74,9 @@ def main() -> None:
     fig.savefig(IMPORTANCE_PATH, dpi=150)
     plt.close(fig)
 
-    print(f"Saved ROC curve to {ROC_PATH}")
-    print(f"Saved feature importance chart to {IMPORTANCE_PATH}")
+    logger.info("Saved ROC curve to %s", ROC_PATH)
+    logger.info("Saved feature importance chart to %s", IMPORTANCE_PATH)
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

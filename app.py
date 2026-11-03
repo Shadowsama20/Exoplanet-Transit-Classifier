@@ -7,20 +7,16 @@ Usage (from the project root):
     python app.py
 """
 
-from pathlib import Path
+import math
 import os
+from functools import lru_cache
+
 import gradio as gr
 import joblib
 import pandas as pd
 
+from src.config import LABELS, MODEL_PATH, PREPROCESSOR_PATH
 from src.data_loader import FEATURE_COLUMNS
-
-PROJECT_ROOT = Path(__file__).resolve().parent
-MODEL_PATH = PROJECT_ROOT / "models" / "random_forest.joblib"
-PREPROCESSOR_PATH = PROJECT_ROOT / "models" / "preprocessor.joblib"
-
-# Label 1 = CONFIRMED, 0 = FALSE POSITIVE (see data_loader.py).
-LABELS = {1: "CONFIRMED", 0: "FALSE POSITIVE"}
 
 # Input ranges and defaults per feature: (label, min, max, step, default, unit).
 FEATURE_SPECS = {
@@ -31,25 +27,29 @@ FEATURE_SPECS = {
     "koi_teq": ("Equilibrium temperature", 0.0, 15000.0, 1.0, 800.0, "K"),
 }
 
-# Fail fast with a clear message if the pipeline has not been trained yet.
-for _path in (MODEL_PATH, PREPROCESSOR_PATH):
-    if not _path.exists():
-        raise FileNotFoundError(
-            f"{_path} not found. Run `python src/train.py` first."
-        )
 
-MODEL = joblib.load(MODEL_PATH)
-PREPROCESSOR = joblib.load(PREPROCESSOR_PATH)
+@lru_cache(maxsize=1)
+def load_artifacts():
+    """Load trusted local artifacts on first prediction, not module import."""
+    for path in (MODEL_PATH, PREPROCESSOR_PATH):
+        if not path.is_file():
+            raise FileNotFoundError(f"{path} not found. Run python -m src.train first.")
+    return joblib.load(MODEL_PATH), joblib.load(PREPROCESSOR_PATH)
 
 
 def predict(*values: float) -> tuple[str, dict[str, float]]:
     """Return the predicted class and per-class probabilities for one candidate."""
+    if len(values) != len(FEATURE_COLUMNS):
+        raise ValueError("Provide exactly five transit features.")
+    if any(v is None or not math.isfinite(v) or v < 0 for v in values):
+        raise ValueError("Transit features must be finite, non-negative numbers.")
+    model, preprocessor = load_artifacts()
     row = pd.DataFrame([dict(zip(FEATURE_COLUMNS, values))], columns=FEATURE_COLUMNS)
-    X = PREPROCESSOR.transform(row)
-    proba = MODEL.predict_proba(X)[0]
+    X = preprocessor.transform(row)
+    proba = model.predict_proba(X)[0]
 
     # Map model.classes_ to labels so the output does not depend on column order.
-    probs = {LABELS[int(c)]: float(p) for c, p in zip(MODEL.classes_, proba)}
+    probs = {LABELS[int(c)]: float(p) for c, p in zip(model.classes_, proba)}
     prediction = max(probs, key=probs.get)
     return prediction, probs
 

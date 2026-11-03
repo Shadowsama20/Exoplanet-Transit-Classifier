@@ -1,25 +1,28 @@
 """Train a RandomForestClassifier on the Kepler transit data and save artifacts.
 
 Usage (from the project root):
-    python src/train.py
+    python -m src.train
 """
 
-from pathlib import Path
+import logging
 
 import joblib
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, roc_auc_score
 from sklearn.model_selection import train_test_split
 
-from data_loader import build_preprocessor, load_raw
+from src.cli import run
+from src.config import (
+    MODEL_PATH,
+    MODELS_DIR,
+    N_ESTIMATORS,
+    PREPROCESSOR_PATH,
+    RANDOM_STATE,
+    TEST_SIZE,
+)
+from src.data_loader import build_preprocessor, load_raw
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-MODELS_DIR = PROJECT_ROOT / "models"
-MODEL_PATH = MODELS_DIR / "random_forest.joblib"
-PREPROCESSOR_PATH = MODELS_DIR / "preprocessor.joblib"
-
-TEST_SIZE = 0.2
-RANDOM_STATE = 42
+logger = logging.getLogger(__name__)
 
 
 def main() -> None:
@@ -34,26 +37,27 @@ def main() -> None:
     X_train = preprocessor.fit_transform(X_train_raw)
     X_test = preprocessor.transform(X_test_raw)
 
-    model = RandomForestClassifier(n_estimators=300, random_state=RANDOM_STATE, n_jobs=-1)
+    model = RandomForestClassifier(n_estimators=N_ESTIMATORS, random_state=RANDOM_STATE, n_jobs=-1)
     model.fit(X_train, y_train)
 
     y_pred = model.predict(X_test)
     y_proba = model.predict_proba(X_test)[:, 1]
 
-    print("Classification report (test set):")
-    print(
+    logger.info("Classification report (test set):")
+    logger.info(
+        "%s",
         classification_report(
             y_test, y_pred, target_names=["FALSE POSITIVE", "CONFIRMED"], digits=3
-        )
+        ),
     )
-    print(f"ROC-AUC (test set): {roc_auc_score(y_test, y_proba):.4f}")
+    logger.info("ROC-AUC (test set): %.4f", roc_auc_score(y_test, y_proba))
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, MODEL_PATH)
     joblib.dump(preprocessor, PREPROCESSOR_PATH)
-    print(f"Saved model to {MODEL_PATH}")
-    print(f"Saved preprocessor to {PREPROCESSOR_PATH}")
+    logger.info("Saved model to %s", MODEL_PATH)
+    logger.info("Saved preprocessor to %s", PREPROCESSOR_PATH)
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

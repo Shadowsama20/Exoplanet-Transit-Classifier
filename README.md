@@ -53,7 +53,7 @@ requirements.txt                  Python dependencies
 
 ## Setup
 
-Requires Python 3.10 or newer and an internet connection for the data download.
+Requires Python 3.12 and an internet connection for the data download.
 
 ```bash
 python -m venv .venv
@@ -62,7 +62,7 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-pip install -r requirements.txt
+pip install -r requirements-dev.lock
 ```
 
 ## Usage
@@ -71,22 +71,21 @@ Run these from the project root, in order:
 
 ```bash
 # 1. Download the KOI table from the NASA Exoplanet Archive -> data/kepler_data.csv
-python scripts/fetch_nasa_kepler.py
+python -m scripts.fetch_nasa_kepler
 
 # 2. Train the model -> models/random_forest.joblib, models/preprocessor.joblib
-python src/train.py
+python -m src.train
 
 # 3. Evaluate on the test split -> results/roc_curve.png, results/feature_importance.png
-python src/evaluate.py
+python -m src.evaluate
 
 # 4. Launch the web interface (http://127.0.0.1:7860)
 python app.py
 ```
 
-`src/train.py` and `src/evaluate.py` import sibling modules directly, so run
-them as scripts (`python src/train.py`), not as modules (`python -m src.train`).
+Run package commands with `python -m` from the project root so imports are consistent.
 
-To inspect the scaled feature summary, run `python src/data_loader.py`.
+To inspect the scaled feature summary, run `python -m src.data_loader`.
 
 ### Offline fallback
 
@@ -107,3 +106,45 @@ file; the mock file is only for experiments and tests.
 ## License
 
 Not specified yet.
+
+## Development standards
+
+Python 3.12 is the supported runtime (`.python-version` and `pyproject.toml`).
+`requirements.txt` pins direct runtime dependencies; `requirements.lock` pins the
+full runtime environment. `requirements-dev.lock` adds pytest and Ruff with all
+transitive versions pinned. Install the development lock for repeatable setup:
+
+```bash
+make setup
+make test
+make lint
+make fetch       # requires NASA archive network access
+make train
+make evaluate
+make app
+```
+
+On systems without Make, use `.venv/bin/python -m pip install -r requirements-dev.lock`,
+`python -m pytest`, `python -m ruff check .`, and `python -m ruff format --check .`
+after activating the virtual environment. `make format` applies formatting fixes.
+For runtime-only installation use `pip install -r requirements.lock`.
+To update dependencies deliberately, update direct pins, resolve in a clean Python
+3.12 environment, regenerate both lock files, and run tests and lint before committing.
+These version locks target Python 3.12; they do not include artifact hashes.
+
+Offline tests use the committed synthetic fixture in `tests/fixtures/kepler.csv`.
+They exercise schema validation, label mapping, training-only imputation, model
+serialization, chart generation, and predictions. Generated test models and charts
+stay in temporary directories. Test metrics are not scientific model benchmarks.
+Live NASA access and real-data training are separate integration checks.
+
+Shared paths, labels, features, and training settings live in `src/config.py`.
+Training and download commands report progress through logging and return a nonzero
+exit code on failure. Dataset errors identify missing files, invalid labels, or
+unusable features. The UI loads artifacts on first prediction and validates numeric
+inputs. Restart the UI after retraining to reload cached artifacts. Only load joblib
+files produced by trusted sources.
+
+In restricted cloud environments allow `exoplanetarchive.ipac.caltech.edu` for data
+and PyPI package hosts for installation. If home cache directories are read-only,
+set `MPLCONFIGDIR` and `XDG_CACHE_HOME` to writable directories. No API keys are needed.

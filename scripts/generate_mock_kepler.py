@@ -50,7 +50,9 @@ def generate(n: int, rng: np.random.Generator) -> pd.DataFrame:
     depth = depth * rng.lognormal(0.0, 0.15, size=n)
 
     # Duration scales with period^(1/3) for a Sun-like star, plus noise.
-    duration = 13.0 * (period / 365.25) ** (1 / 3) * stellar_radius * rng.lognormal(0.0, 0.2, size=n)
+    duration = (
+        13.0 * (period / 365.25) ** (1 / 3) * stellar_radius * rng.lognormal(0.0, 0.2, size=n)
+    )
 
     # Equilibrium temperature: T_star * sqrt(R_star / 2a) * (1 - albedo)^0.25
     star_teff = rng.normal(5600, 500, size=n).clip(3500, 7500)

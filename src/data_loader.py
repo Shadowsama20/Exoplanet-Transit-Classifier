@@ -2,19 +2,22 @@
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "kepler_data.csv"
-
-FEATURE_COLUMNS = ["koi_period", "koi_duration", "koi_depth", "koi_prad", "koi_teq"]
-TARGET_COLUMN = "label"
+from src.config import DATA_PATH as DEFAULT_PATH
+from src.config import FEATURE_COLUMNS, TARGET_COLUMN
 
 
 def load_raw(path: str | Path = DEFAULT_PATH) -> tuple[pd.DataFrame, pd.Series]:
     """Read the CSV and return (features, target) without any preprocessing."""
+    if not Path(path).is_file():
+        raise FileNotFoundError(
+            f"Dataset not found: {path}. Run python -m scripts.fetch_nasa_kepler."
+        )
     df = pd.read_csv(path)
 
     missing = [c for c in FEATURE_COLUMNS + [TARGET_COLUMN] if c not in df.columns]
@@ -25,6 +28,12 @@ def load_raw(path: str | Path = DEFAULT_PATH) -> tuple[pd.DataFrame, pd.Series]:
     df = df.dropna(subset=[TARGET_COLUMN])
 
     X = df[FEATURE_COLUMNS].astype(float)
+    if df.empty or not df[TARGET_COLUMN].isin([0, 1]).all():
+        raise ValueError("Dataset must contain rows with binary labels 0 or 1.")
+    if not np.isfinite(X.to_numpy()[~X.isna().to_numpy()]).all():
+        raise ValueError("Features must be finite numbers or missing values.")
+    if X.isna().all().any():
+        raise ValueError("Each feature must contain at least one observed value.")
     y = df[TARGET_COLUMN].astype(int)
     return X, y
 

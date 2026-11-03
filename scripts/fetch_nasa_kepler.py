@@ -5,22 +5,24 @@ CONFIRMED and FALSE POSITIVE dispositions, maps them to a binary label
 (1 = CONFIRMED, 0 = FALSE POSITIVE) and writes data/kepler_data.csv.
 
 Usage (from the project root):
-    python scripts/fetch_nasa_kepler.py
+    python -m scripts.fetch_nasa_kepler
 """
 
+import logging
 from io import StringIO
-from pathlib import Path
 
 import pandas as pd
 import requests
 
-TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
-FEATURE_COLUMNS = ["koi_period", "koi_duration", "koi_depth", "koi_prad", "koi_teq"]
+from src.cli import run
+from src.config import DATA_PATH as OUTPUT_PATH
+from src.config import FEATURE_COLUMNS
+
+logger = logging.getLogger(__name__)
 DISPOSITION_COLUMN = "koi_disposition"
 LABEL_MAP = {"CONFIRMED": 1, "FALSE POSITIVE": 0}
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-OUTPUT_PATH = PROJECT_ROOT / "data" / "kepler_data.csv"
+TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 TIMEOUT_SECONDS = 120
 
 
@@ -49,15 +51,15 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     raw = download_koi_table()
-    print(f"Downloaded {len(raw)} KOI rows")
+    logger.info("Downloaded %s KOI rows", len(raw))
 
     cleaned = clean(raw)
-    print(cleaned["label"].value_counts().rename({1: "CONFIRMED", 0: "FALSE POSITIVE"}).to_string())
+    logger.info("%s", cleaned["label"].value_counts().to_string())
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     cleaned.to_csv(OUTPUT_PATH, index=False)
-    print(f"Wrote {len(cleaned)} rows to {OUTPUT_PATH}")
+    logger.info("Wrote %s rows to %s", len(cleaned), OUTPUT_PATH)
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

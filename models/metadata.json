@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "model_version": "6b1d98c66e37",
-  "trained_at_utc": "2026-11-04T17:26:29.961984+00:00",
+  "trained_at_utc": "2026-11-04T17:32:08.015981+00:00",
   "code": {
-    "commit": "065ddfa2e9d2f1ff1a13bb7e4a2a15deaac9568d",
+    "commit": "52d070195c04db282edadf460384675348bfaadb",
     "working_tree_dirty": true,
     "source_sha256": {
-      "app.py": "285991ae005b7d15c4370fafce443ff56b8cc5f1db4f3e1e16cf8f269c04840f",
+      "app.py": "84a6afcb963632a97b31d64575b970f708b88afe7ecdf118ad41391289dc52c3",
       "scripts/__init__.py": "828a86f298feb1c2b3b4e825230a2a24e37b2f53e36feb0f5653bd0e5c26cea8",
       "scripts/fetch_nasa_kepler.py": "c27557d3680e53f3063311343b61c46bc3cad61506fb5036979c7309f0c9cac2",
       "scripts/generate_mock_kepler.py": "0b7c23bce55568b8ea26b851c90c8c4595390ed652476f75198c8bca3a73174e",
       "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "src/calibration.py": "967c101c5a42d43e7e2a3eb8edde9ac133048d531c87bcfb4c6fd2c885225cbc",
+      "src/calibration.py": "3f34ba04a516b5fa33aadd251b15e0eaf209bcc39c147a5bf46a9a2361a10103",
       "src/cli.py": "c257c077f33ace945eed0e8242fe75c276eae11c4e05b65dfec1ae5d1bb52c91",
       "src/compare_validation.py": "cdf70d44b17b05282d60ccc214e9238f6abd5f27726ef4507c89336b3e438e9a",
       "src/config.py": "54e3c8cc9551d420150366b414c971365760c8e5ce5ac809aec0b000d4c8f7b3",
@@ -19,7 +19,7 @@
       "src/evaluate.py": "e4c69c6457c364d370626a1d7f140c808ed573429dfea185e4b346e97f30618a",
       "src/reporting.py": "f308d0e78eba2e7fcf57df54cdd64c65fa8d949d8d30c9aece0cfd39bd982407",
       "src/splitting.py": "ba4d5cbc27ece9b45ceb63bd6b11efea478a142dd6ba873aed0c0af1dd325fca",
-      "src/train.py": "1021b9b0179d196277ffb01f3e3fb19dd5588b9345675ab14db7c5aa7c88974a"
+      "src/train.py": "5dc3261053ea1c20a8f26b3f0728f7313977dc5bf35f406323589bc58515524a"
     }
   },
   "python": "3.12.14",
@@ -1627,7 +1627,10 @@
     "n_estimators": 300,
     "calibration": {
       "selected_method": "none",
-      "candidate_method": "sigmoid",
+      "candidate_methods": [
+        "sigmoid",
+        "isotonic"
+      ],
       "folds": 5,
       "ensemble": false,
       "preprocessing": "fitted inside each calibration fold",
@@ -7777,6 +7780,53 @@
               "support": 1223.0
             }
           }
+        },
+        "isotonic": {
+          "accuracy": 0.8740801308258381,
+          "roc_auc": 0.9502004277316498,
+          "brier_score": 0.08646512037000587,
+          "log_loss": 0.3038273534720611,
+          "confusion_matrix_labels": [
+            0,
+            1
+          ],
+          "confusion_matrix": [
+            [
+              687,
+              80
+            ],
+            [
+              74,
+              382
+            ]
+          ],
+          "classification_report": {
+            "0": {
+              "precision": 0.9027595269382391,
+              "recall": 0.8956975228161669,
+              "f1-score": 0.8992146596858639,
+              "support": 767.0
+            },
+            "1": {
+              "precision": 0.8268398268398268,
+              "recall": 0.8377192982456141,
+              "f1-score": 0.8322440087145969,
+              "support": 456.0
+            },
+            "accuracy": 0.8740801308258381,
+            "macro avg": {
+              "precision": 0.8647996768890329,
+              "recall": 0.8667084105308904,
+              "f1-score": 0.8657293342002303,
+              "support": 1223.0
+            },
+            "weighted avg": {
+              "precision": 0.8744525905156095,
+              "recall": 0.8740801308258381,
+              "f1-score": 0.8742444087922435,
+              "support": 1223.0
+            }
+          }
         }
       },
       "final_fold_audit": [
@@ -7977,6 +8027,53 @@
           "precision": 0.8831867157241599,
           "recall": 0.8822768434670116,
           "f1-score": 0.8826080567986206,
+          "support": 1546.0
+        }
+      }
+    },
+    "isotonic": {
+      "accuracy": 0.8861578266494179,
+      "roc_auc": 0.9491919997584082,
+      "brier_score": 0.0848494068395693,
+      "log_loss": 0.27463387092461117,
+      "confusion_matrix_labels": [
+        0,
+        1
+      ],
+      "confusion_matrix": [
+        [
+          848,
+          111
+        ],
+        [
+          65,
+          522
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.9288061336254108,
+          "recall": 0.8842544316996872,
+          "f1-score": 0.905982905982906,
+          "support": 959.0
+        },
+        "1": {
+          "precision": 0.8246445497630331,
+          "recall": 0.889267461669506,
+          "f1-score": 0.8557377049180328,
+          "support": 587.0
+        },
+        "accuracy": 0.8861578266494179,
+        "macro avg": {
+          "precision": 0.876725341694222,
+          "recall": 0.8867609466845966,
+          "f1-score": 0.8808603054504693,
+          "support": 1546.0
+        },
+        "weighted avg": {
+          "precision": 0.8892570717061251,
+          "recall": 0.8861578266494179,
+          "f1-score": 0.8869053296406805,
           "support": 1546.0
         }
       }

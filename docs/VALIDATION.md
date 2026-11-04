@@ -47,6 +47,6 @@ Raw results: [comparison](validation_comparison.json) and [grouped evaluation](e
 The deployed bundle is trained using the star-grouped split. Test rows are never
 used to fit imputation, scaling, or the forest. The app needs no star ID input.
 
-Training-only calibration has now been evaluated; the candidate sigmoid method
-did not pass its adoption rule, so raw scores were retained. See [calibration review](CALIBRATION.md).
+Training-only calibration has now been evaluated; the sigmoid and isotonic methods
+did not pass their adoption rule, so raw scores were retained. See [calibration review](CALIBRATION.md).
 Future work includes external validation and confidence intervals. These checks do not prove that a new planet exists.

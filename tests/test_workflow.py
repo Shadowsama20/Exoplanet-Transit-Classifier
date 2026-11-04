@@ -247,3 +247,24 @@ def test_incompatible_model_is_not_reported_as_bad_input(monkeypatch):
             app.predict_for_ui(10, 3, 500, 2.3, 800)
     finally:
         app.load_artifacts.cache_clear()
+
+
+def test_cached_prediction_keeps_matching_model_details(tmp_path, monkeypatch):
+    import json
+
+    import app
+
+    metadata = json.loads(app.METADATA_PATH.read_text())
+    path = tmp_path / "metadata.json"
+    path.write_text(json.dumps(metadata))
+    monkeypatch.setattr(app, "METADATA_PATH", path)
+    app.load_artifacts.cache_clear()
+    try:
+        before = app.predict_for_ui(10, 3, 500, 2.3, 800)
+        metadata["model_version"] = "different-model"
+        path.write_text(json.dumps(metadata))
+        after = app.predict_for_ui(10, 3, 500, 2.3, 800)
+        assert before == after
+        assert "different-model" not in after[2]
+    finally:
+        app.load_artifacts.cache_clear()

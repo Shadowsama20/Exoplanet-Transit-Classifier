@@ -53,16 +53,31 @@ def calibration_folds(X, y, groups):
     return folds
 
 
-def sigmoid_estimator(X, y, groups):
+def calibrated_estimator(X, y, groups, method="sigmoid"):
     # ensemble=False uses out-of-fold scores for calibration and refits the base
     # pipeline on all supplied training rows. No outer preprocessor is fitted.
     return CalibratedClassifierCV(
         estimator=base_estimator(),
-        method="sigmoid",
+        method=method,
         cv=calibration_folds(X, y, groups),
         ensemble=False,
         n_jobs=1,
     )
+
+
+def sigmoid_estimator(X, y, groups):
+    return calibrated_estimator(X, y, groups, "sigmoid")
+
+
+def choose_method(scores):
+    """Reject worse log loss even if squared error improves; ties prefer simpler sigmoid."""
+    eligible = [
+        name
+        for name in ("sigmoid", "isotonic")
+        if scores[name]["brier_score"] < scores["raw"]["brier_score"]
+        and scores[name]["log_loss"] <= scores["raw"]["log_loss"]
+    ]
+    return min(eligible, key=lambda name: scores[name]["brier_score"]) if eligible else "none"
 
 
 def score(model, X, y):
@@ -70,25 +85,30 @@ def score(model, X, y):
 
 
 def fit_models(X, y, groups):
-    """Choose with a separate assessment inside training; fit both for reporting."""
+    """Choose with a separate assessment inside training; fit candidates for reporting."""
     fit, assess = group_split(X, y, groups)
     X_fit, y_fit, groups_fit = X.iloc[fit], y.iloc[fit], groups.iloc[fit]
-    raw_assessor = base_estimator().fit(X_fit, y_fit)
-    calibrated_assessor = sigmoid_estimator(X_fit, y_fit, groups_fit).fit(X_fit, y_fit)
-    raw_scores = score(raw_assessor, X.iloc[assess], y.iloc[assess])
-    calibrated_scores = score(calibrated_assessor, X.iloc[assess], y.iloc[assess])
-    # Predetermined gate: improve squared probability error without worsening
-    # log loss on training-only assessment stars. Never select by outer metrics.
-    selected = (
-        calibrated_scores["brier_score"] < raw_scores["brier_score"]
-        and calibrated_scores["log_loss"] <= raw_scores["log_loss"]
-    )
-    baseline = base_estimator().fit(X, y)
-    calibrated = sigmoid_estimator(X, y, groups).fit(X, y)
+    assessment_scores = {}
+    for method in ("raw", "sigmoid", "isotonic"):
+        estimator = (
+            base_estimator()
+            if method == "raw"
+            else calibrated_estimator(X_fit, y_fit, groups_fit, method)
+        )
+        estimator.fit(X_fit, y_fit)
+        assessment_scores[method] = score(estimator, X.iloc[assess], y.iloc[assess])
+    selected = choose_method(assessment_scores)
+    # Selection is complete before fitting/reporting on the outer holdout.
+    models = {}
+    for method in ("raw", "sigmoid", "isotonic"):
+        estimator = (
+            base_estimator() if method == "raw" else calibrated_estimator(X, y, groups, method)
+        )
+        models[method] = estimator.fit(X, y)
     folds = calibration_folds(X, y, groups)
     report = {
-        "selected_method": "sigmoid" if selected else "none",
-        "candidate_method": "sigmoid",
+        "selected_method": selected,
+        "candidate_methods": ["sigmoid", "isotonic"],
         "folds": CALIBRATION_FOLDS,
         "ensemble": False,
         "preprocessing": "fitted inside each calibration fold",
@@ -102,8 +122,7 @@ def fit_models(X, y, groups):
             "fit_positions": np.asarray(fit).tolist(),
             "assessment_positions": np.asarray(assess).tolist(),
             "shared_stars": len(set(groups.iloc[fit]) & set(groups.iloc[assess])),
-            "raw": raw_scores,
-            "sigmoid": calibrated_scores,
+            **assessment_scores,
         },
         "final_fold_audit": [
             {
@@ -117,7 +136,7 @@ def fit_models(X, y, groups):
     # Preserve the two-file inference API while the full preprocessing pipeline
     # lives inside the model, preventing calibration-fold preprocessing leakage.
     passthrough = FunctionTransformer(validate=False).fit(X)
-    return baseline, calibrated, passthrough, report
+    return models, passthrough, report
 
 
 def forest_importances(model):

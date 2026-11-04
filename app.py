@@ -59,7 +59,7 @@ def load_artifacts():
             raise RuntimeError(
                 f"{package} version differs from training. Install requirements.lock."
             )
-    return joblib.load(MODEL_PATH), joblib.load(PREPROCESSOR_PATH)
+    return joblib.load(MODEL_PATH), joblib.load(PREPROCESSOR_PATH), metadata
 
 
 def predict(*values: float) -> tuple[str, dict[str, float]]:
@@ -68,7 +68,7 @@ def predict(*values: float) -> tuple[str, dict[str, float]]:
         raise PredictionInputError("Provide exactly five transit features.")
     if any(not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in values):
         raise PredictionInputError("Transit features must be finite, positive numbers.")
-    model, preprocessor = load_artifacts()
+    model, preprocessor, _ = load_artifacts()
     row = pd.DataFrame([dict(zip(FEATURE_COLUMNS, values))], columns=FEATURE_COLUMNS)
     X = preprocessor.transform(row)
     proba = model.predict_proba(X)[0]
@@ -83,13 +83,13 @@ def predict_for_ui(*values):
     """Display helpful errors without exposing server paths to visitors."""
     try:
         prediction, probabilities = predict(*values)
-        metadata = json.loads(METADATA_PATH.read_text())
+        _, _, metadata = load_artifacts()
         outside = [
             FEATURE_SPECS[c][0]
             for c, v in zip(FEATURE_COLUMNS, values)
             if not metadata["feature_ranges"][c]["min"] <= v <= metadata["feature_ranges"][c]["max"]
         ]
-        if metadata["training"].get("calibration", {}).get("selected_method") == "sigmoid":
+        if metadata["training"].get("calibration", {}).get("selected_method", "none") != "none":
             status = " Scores use calibration fitted on training stars."
         else:
             status = " Scores are uncalibrated."

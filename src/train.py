@@ -39,15 +39,14 @@ def main() -> None:
     settings = split_record(groups, train, test)
     settings["n_estimators"] = N_ESTIMATORS
 
-    baseline, calibrated, preprocessor, calibration = fit_models(
-        X_train_raw, y_train, groups.iloc[train]
-    )
-    model = calibrated if calibration["selected_method"] == "sigmoid" else baseline
+    models, preprocessor, calibration = fit_models(X_train_raw, y_train, groups.iloc[train])
+    model = models[
+        "raw" if calibration["selected_method"] == "none" else calibration["selected_method"]
+    ]
     settings["calibration"] = calibration
     X_test = preprocessor.transform(X_test_raw)
     comparison = {
-        "raw": score(baseline, X_test_raw, y_test),
-        "sigmoid": score(calibrated, X_test_raw, y_test),
+        **{method: score(estimator, X_test_raw, y_test) for method, estimator in models.items()},
         "selected_method": calibration["selected_method"],
         "selection_uses_outer_test": False,
     }

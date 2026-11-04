@@ -154,7 +154,8 @@ Shared paths, labels, features, and training settings live in `src/config.py`.
 Training and download commands report progress through logging and return a nonzero
 exit code on failure. Dataset errors identify missing files, invalid labels, or
 unusable features. The UI loads artifacts on first prediction and validates numeric
-inputs. Restart the UI after retraining to reload cached artifacts. Only load joblib
+inputs. The model and its metadata are cached together; restart the UI after retraining
+to reload the complete bundle. Only load joblib
 files produced by trusted sources.
 
 In restricted cloud environments allow `exoplanetarchive.ipac.caltech.edu` for data
@@ -200,10 +201,10 @@ before loading artifacts. Retrain to migrate older artifacts without metadata.
 
 Evaluation rejects changed data or mismatched artifacts. It writes `results/metrics.json`
 with class metrics, confusion matrix, Brier score, log loss, majority-class baseline,
-a duplicate-row audit, and the raw-versus-sigmoid calibration comparison. `results/calibration.png` visualizes score reliability;
-it displays the selected model. Training now evaluates five-fold sigmoid calibration
+a duplicate-row audit, and the raw/sigmoid/isotonic calibration comparison. `results/calibration.png` visualizes score reliability;
+it displays the selected model. Training now evaluates five-fold sigmoid and isotonic calibration
 using a training-only assessment split; it is adopted only if Brier score improves
-without worsening log loss. The current data failed that rule, so scores remain
+without worsening log loss. Both candidates failed that rule on the current data, so scores remain
 uncalibrated. See [calibration review](docs/CALIBRATION.md).
 Star-grouped validation is implemented; independent
 external validation and uncertainty estimates remain future work.

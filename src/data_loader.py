@@ -9,7 +9,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src.config import DATA_PATH as DEFAULT_PATH
-from src.config import FEATURE_COLUMNS, TARGET_COLUMN
+from src.config import FEATURE_COLUMNS, GROUP_COLUMN, TARGET_COLUMN
 
 
 def load_raw(path: str | Path = DEFAULT_PATH) -> tuple[pd.DataFrame, pd.Series]:
@@ -36,6 +36,22 @@ def load_raw(path: str | Path = DEFAULT_PATH) -> tuple[pd.DataFrame, pd.Series]:
         raise ValueError("Each feature must contain at least one observed value.")
     y = df[TARGET_COLUMN].astype(int)
     return X, y
+
+
+def load_groups(path: str | Path = DEFAULT_PATH, *, index=None) -> pd.Series:
+    """Read star identifiers aligned to labelled rows, never as model features."""
+    df = pd.read_csv(path)
+    if GROUP_COLUMN not in df.columns:
+        raise ValueError(
+            "Dataset has no kepid star IDs. Run python -m scripts.fetch_nasa_kepler again."
+        )
+    df = df.dropna(subset=[TARGET_COLUMN])
+    if index is not None and not df.index.equals(index):
+        raise ValueError("Star IDs and feature rows are not aligned.")
+    ids = pd.to_numeric(df[GROUP_COLUMN], errors="coerce")
+    if ids.isna().any() or (ids <= 0).any() or (ids % 1 != 0).any():
+        raise ValueError("Every labelled row must have a positive integer kepid star ID.")
+    return ids.astype("int64")
 
 
 def build_preprocessor() -> Pipeline:

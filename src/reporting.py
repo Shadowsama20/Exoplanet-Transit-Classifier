@@ -108,7 +108,7 @@ def provenance(data_path, X, y, model_path, preprocessor_path, settings, scores)
             c: {"min": float(X[c].min()), "max": float(X[c].max())} for c in FEATURE_COLUMNS
         },
         "limitations": [
-            "Random candidate split is not a star-grouped or external validation.",
+            "A star-disjoint catalogue holdout is not independent telescope or external validation.",
             "Probabilities are uncalibrated model scores, not discovery confidence.",
             "KOI catalogue features and labels may encode selection effects.",
         ],

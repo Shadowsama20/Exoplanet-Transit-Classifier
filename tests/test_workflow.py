@@ -60,6 +60,7 @@ def test_nasa_label_mapping():
         {
             **{c: [1, 2, 3] for c in FEATURE_COLUMNS},
             "koi_disposition": ["CONFIRMED", "FALSE POSITIVE", "CANDIDATE"],
+            "kepid": [100, 100, 200],
         }
     )
     result = clean(frame)
@@ -110,7 +111,11 @@ def test_train_evaluate_and_predict(tmp_path, monkeypatch):
     report = json.loads((tmp_path / "metadata.json").read_text())
     assert report["dataset"]["rows"] == 80
     assert report["training"]["train_rows"] == 64
+    assert report["training"]["shared_stars"] == 0
+    assert report["training"]["group_column"] == "kepid"
+    assert report["features"] == FEATURE_COLUMNS
     scores = json.loads((tmp_path / "metrics.json").read_text())
+    assert scores["audit"]["shared_stars"] == 0
     assert 0 <= scores["brier_score"] <= 1
     assert sum(map(sum, scores["confusion_matrix"])) == 16
     assert (tmp_path / "calibration.png").exists()

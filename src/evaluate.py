@@ -20,7 +20,6 @@ matplotlib.use("Agg")  # render to files; no display needed
 
 import matplotlib.pyplot as plt  # noqa: E402
 from sklearn.metrics import RocCurveDisplay, roc_auc_score  # noqa: E402
-from sklearn.model_selection import train_test_split  # noqa: E402
 
 from src.cli import run
 from src.config import (  # noqa: E402
@@ -28,12 +27,11 @@ from src.config import (  # noqa: E402
     METADATA_PATH,
     MODEL_PATH,
     PREPROCESSOR_PATH,
-    RANDOM_STATE,
     RESULTS_DIR,
-    TEST_SIZE,
 )
-from src.data_loader import FEATURE_COLUMNS, load_raw  # noqa: E402
+from src.data_loader import FEATURE_COLUMNS, load_groups, load_raw  # noqa: E402
 from src.reporting import metrics, sha256, write_json
+from src.splitting import group_split, split_record
 
 logger = logging.getLogger(__name__)
 ROC_PATH = RESULTS_DIR / "roc_curve.png"
@@ -54,15 +52,12 @@ def main() -> None:
 
     # Same split as train.py, so the evaluation set is the true held-out test set.
     X, y = load_raw()
-    X_train_raw, X_test_raw, _, y_test = train_test_split(
-        X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y
-    )
-    # Recreate the recorded split, never silently evaluate a different split.
-    if (
-        metadata["training"]["random_state"] != RANDOM_STATE
-        or metadata["training"]["test_size"] != TEST_SIZE
-    ):
-        raise ValueError("Split settings changed. Retrain before evaluating.")
+    groups = load_groups(DATA_PATH, index=X.index)
+    train, test = group_split(X, y, groups)
+    record = split_record(groups, train, test)
+    if any(metadata["training"].get(key) != value for key, value in record.items()):
+        raise ValueError("Recorded star split differs from evaluation. Retrain before evaluating.")
+    X_train_raw, X_test_raw, y_test = X.iloc[train], X.iloc[test], y.iloc[test]
     X_test = preprocessor.transform(X_test_raw)  # transform only; never refit
 
     y_proba = model.predict_proba(X_test)[:, 1]
@@ -77,7 +72,10 @@ def main() -> None:
     scores["audit"] = {
         "duplicate_feature_rows": int(X.duplicated().sum()),
         "test_rows_matching_train_features": sum(row in train_rows for row in test_rows),
-        "star_grouped_validation": "not available: dataset does not retain star identifiers",
+        "star_grouped_validation": True,
+        "shared_stars": record["shared_stars"],
+        "train_stars": record["train_stars"],
+        "test_stars": record["test_stars"],
     }
     scores["model_version"] = metadata["model_version"]
     scores["dataset_sha256"] = metadata["dataset"]["sha256"]

@@ -17,7 +17,7 @@ import requests
 
 from src.cli import run
 from src.config import DATA_PATH as OUTPUT_PATH
-from src.config import FEATURE_COLUMNS
+from src.config import FEATURE_COLUMNS, GROUP_COLUMN
 from src.reporting import sha256, write_json
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ TIMEOUT_SECONDS = 120
 
 
 def build_query() -> str:
-    columns = ", ".join(FEATURE_COLUMNS + [DISPOSITION_COLUMN])
+    columns = ", ".join(FEATURE_COLUMNS + [GROUP_COLUMN, DISPOSITION_COLUMN])
     return f"select {columns} from cumulative"
 
 
@@ -46,7 +46,13 @@ def download_koi_table() -> pd.DataFrame:
 
 def clean(df: pd.DataFrame) -> pd.DataFrame:
     """Keep only CONFIRMED / FALSE POSITIVE rows, add a numeric label, drop the text column."""
+    if GROUP_COLUMN not in df.columns:
+        raise ValueError("NASA response is missing kepid star identifiers.")
     df = df[df[DISPOSITION_COLUMN].isin(LABEL_MAP)].copy()
+    ids = pd.to_numeric(df[GROUP_COLUMN], errors="coerce")
+    if ids.isna().any() or (ids <= 0).any() or (ids % 1 != 0).any():
+        raise ValueError("Each labelled candidate must have a valid kepid star identifier.")
+    df[GROUP_COLUMN] = ids.astype("int64")
     df["label"] = df[DISPOSITION_COLUMN].map(LABEL_MAP).astype(int)
     return df.drop(columns=[DISPOSITION_COLUMN]).reset_index(drop=True)
 

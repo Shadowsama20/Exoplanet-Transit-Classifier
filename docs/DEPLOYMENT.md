@@ -24,7 +24,8 @@ Apply settings to the existing service rather than accidentally creating a secon
 
 ## Updating the model
 
-1. In the development environment, run `make fetch train evaluate`.
+1. In the development environment, run `make fetch train evaluate compare`. The dataset must include `kepid` star IDs;
+   these are used only for splitting and do not change the app inputs.
 2. Inspect `results/metrics.json` and the ROC, calibration, and feature importance charts.
 3. Update the model card if metrics or methodology change. Run `make test lint`.
 4. Commit both tracked joblib files and `models/metadata.json` together; push to GitHub.

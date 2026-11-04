@@ -10,15 +10,17 @@ other telescopes, future surveys, or decisions about individual stars.
 
 ## Model and data
 
-- Model version: `5289f37d7180` (first 12 characters of model SHA-256).
-- Training time (UTC): `2026-11-03T19:26:25.951045+00:00`.
+- Model version: `5411201b1056` (first 12 characters of model SHA-256).
+- Training time (UTC): `2026-11-04T16:42:52.867727+00:00`.
 - Source: NASA Exoplanet Archive cumulative KOI table; confirmed and false-positive rows only.
 - Label mapping: 1 = CONFIRMED; 0 = FALSE POSITIVE. Unlabelled candidates are excluded.
 - Rows: 7,587 (2,748 confirmed; 4,839 false positive).
-- Dataset SHA-256: `38663a48af7e52b892d7d34fe83478a5dbcf2d9a287cab48977d370b53f23cdc`.
+- Dataset SHA-256: `48c8bb380e05eb0796825fd715c8fd3b67a029d828c878b0fd412d4fc5286489`.
 - Inputs: orbital period, transit duration, depth, planetary radius, equilibrium temperature.
 - Method: training-median imputation, StandardScaler, 300-tree RandomForest, seed 42.
-- Validation: stratified random candidate split, 6,069 training and 1,518 held-out rows.
+- Validation: fixed GroupShuffleSplit by kepid, 6,041 training and 1,546 held-out candidates.
+- Stars: 5,312 training, 1,329 held out; zero overlap.
+- kepid is retained for splitting and audits only; it is never a predictor feature.
 
 Exact download URL, query, timestamp, data hash, code/source hashes, library versions,
 model hashes, missing-value counts, and split settings are in
@@ -30,18 +32,18 @@ seed and data do not guarantee identical artifacts across library versions.
 
 | Metric | Result |
 | --- | ---: |
-| Accuracy | 89.66% |
-| Majority-class baseline accuracy | 63.77% |
-| ROC-AUC | 0.9575 |
-| Confirmed-class precision | 84.29% |
-| Confirmed-class recall | 87.82% |
-| Brier score (lower is better; 0 is perfect) | 0.0768 |
-| Log loss (lower is better) | 0.2507 |
+| Accuracy | 88.36% |
+| Majority-class baseline accuracy | 62.03% |
+| ROC-AUC | 0.9497 |
+| Confirmed-class precision | 82.77% |
+| Confirmed-class recall | 87.56% |
+| Brier score (lower is better; 0 is perfect) | 0.0845 |
+| Log loss (lower is better) | 0.2935 |
 
 | Actual class | Predicted false positive | Predicted confirmed |
 | --- | ---: | ---: |
-| False positive | 878 | 90 |
-| Confirmed | 67 | 483 |
+| False positive | 852 | 107 |
+| Confirmed | 73 | 514 |
 
 These are a single split's results, not confidence intervals. Tests on synthetic
 fixtures validate the software, not these scientific performance claims.
@@ -57,11 +59,17 @@ artifact checksums and split settings before reporting results. The exact-featur
 row audit found 0 duplicate rows overall and
 0 held-out rows identical to training rows.
 
-This audit does not establish independence between stars. Star identifiers are not
-retained by the current downloader, so multiple candidates from the same star may
-appear in both sets. Derived catalogue features and catalogue labels can reflect
-shared processing or selection effects. Future validation should retain star IDs,
-use grouped splits, investigate feature/label dependencies, and test an external dataset.
+The new split uses kepid star IDs and has zero shared stars. A comparison on the
+same data found 264 shared stars in the older candidate-random split. Accuracy
+changes from 89.66% to 88.36%, with different held-out objects and class proportions.
+This single comparison does not isolate the causal effect of leakage or establish
+statistical significance. The seed, model settings and decision threshold were
+fixed before inspecting the grouped holdout. See [the comparison](VALIDATION.md).
+
+This audit does not rule out catalogue selection effects or feature/label
+relationships introduced by shared catalogue processing. Grouping by star addresses
+one leakage risk, not all of them. Independent survey validation and uncertainty
+estimates remain future work. Do not tune settings using these holdout results.
 
 The model scores are uncalibrated. A score of 90% does not establish a 90% chance
 that a planet exists. `make evaluate` produces a calibration plot, Brier score,

@@ -8,8 +8,10 @@ RandomForest classifier.
 
 **The model is trained on real NASA telescope data:** the cumulative Kepler
 Objects of Interest (KOI) table from the NASA Exoplanet Archive. It was
-trained on 7,587 labelled candidates, and on the held-out 20% test split it
-reaches a **ROC-AUC of 0.958** and **89.7% accuracy**.
+evaluated using 7,587 labelled candidates from 6,641 stars. With entire stars
+held out of training, it reaches **88.4% accuracy** and **ROC-AUC 0.950** on
+1,546 candidates from 1,329 unseen stars. The older candidate-random split scored
+89.7% accuracy but shared 264 stars between training and testing.
 
 ## App preview
 
@@ -36,7 +38,7 @@ with the training-set median.
 scripts/fetch_nasa_kepler.py  ->  data/kepler_data.csv
                                   (NASA Exoplanet Archive KOI table, CONFIRMED / FALSE POSITIVE only)
 src/data_loader.py            ->  load, impute (median), scale (StandardScaler)
-src/train.py                  ->  80/20 stratified split, fit preprocessor on train,
+src/train.py                  ->  80/20 split by star ID, fit preprocessor on train,
                                   train RandomForest, save to models/
 src/evaluate.py               ->  test-set metrics, ROC curve, feature importance -> results/
 app.py                        ->  Gradio web UI for single-candidate predictions
@@ -104,7 +106,9 @@ file; the mock file is only for experiments and tests.
 
 - The imputer and scaler are fitted on the training split only, then applied to
   the test split. Fitting on the full dataset would leak test statistics.
-- The split is stratified and seeded (`random_state=42`), so results are reproducible.
+- The split is seeded (`random_state=42`) and groups candidates by `kepid`.
+  `GroupShuffleSplit` holds out 20% of distinct stars, not exactly 20% of rows;
+  class proportions can differ between training and testing. Star IDs never enter the model.
 - The RandomForest uses 300 trees. Feature importance is the mean decrease in impurity.
 - Predictions in `app.py` are probabilities from the same model; they are not
   calibrated scientific claims about a specific star.
@@ -186,8 +190,8 @@ CI run alone does not validate the current real-data model.
 This is an educational catalogue classifier, not a planet discovery or confirmation
 system. A predicted CONFIRMED class means the inputs resemble that catalogue class;
 it does not establish that a planet exists. Scores are uncalibrated. Catalogue
-selection effects and related candidates from the same star can inflate random-split
-performance. See the [model card](docs/MODEL_CARD.md) for results and limitations.
+selection effects can inflate catalogue performance. Candidates from the same star
+are now kept together, avoiding shared stars between training and testing. See the [model card](docs/MODEL_CARD.md) for results and limitations.
 
 Each training run writes `models/metadata.json`: data checksum and source record,
 training time, code revision and source hashes, dependency versions, model checksums,
@@ -197,7 +201,13 @@ before loading artifacts. Retrain to migrate older artifacts without metadata.
 Evaluation rejects changed data or mismatched artifacts. It writes `results/metrics.json`
 with class metrics, confusion matrix, Brier score, log loss, majority-class baseline,
 and a duplicate-row audit. `results/calibration.png` visualizes score reliability;
-it does not calibrate the model. Full star-grouped and external validation remain
-future work because star identifiers are absent from the current dataset.
+it does not calibrate the model. Star-grouped validation is implemented; independent
+external validation and uncertainty estimates remain future work.
+
+Run `make fetch train evaluate compare` to reproduce the grouped evaluation and
+compare it with the old candidate-random method on the same data. Existing CSVs
+without `kepid` must be downloaded again; training fails rather than silently
+falling back to a random split. Evaluation verifies the stored holdout row positions
+and star membership hashes. See [split comparison](docs/VALIDATION.md).
 
 See [Render deployment](docs/DEPLOYMENT.md) and [contribution guidance](CONTRIBUTING.md).

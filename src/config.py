@@ -16,3 +16,6 @@ TEST_SIZE = 0.2
 N_ESTIMATORS = 300
 
 METADATA_PATH = MODELS_DIR / "metadata.json"
+
+GROUP_COLUMN = "kepid"
+SPLIT_METHOD = "group_shuffle_by_kepid"

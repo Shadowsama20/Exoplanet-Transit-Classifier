@@ -11,7 +11,6 @@ from tempfile import TemporaryDirectory
 import joblib
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, roc_auc_score
-from sklearn.model_selection import train_test_split
 
 from src.cli import run
 from src.config import (
@@ -22,10 +21,10 @@ from src.config import (
     N_ESTIMATORS,
     PREPROCESSOR_PATH,
     RANDOM_STATE,
-    TEST_SIZE,
 )
-from src.data_loader import build_preprocessor, load_raw
+from src.data_loader import build_preprocessor, load_groups, load_raw
 from src.reporting import metrics, provenance, write_json
+from src.splitting import group_split, split_record
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +33,12 @@ def main() -> None:
     X, y = load_raw()
     if set(y.unique()) != {0, 1} or y.value_counts().min() < 2:
         raise ValueError("Training requires both classes with at least two rows each.")
-    X_train_raw, X_test_raw, y_train, y_test = train_test_split(
-        X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y
-    )
+    groups = load_groups(DATA_PATH, index=X.index)
+    train, test = group_split(X, y, groups)
+    X_train_raw, X_test_raw = X.iloc[train], X.iloc[test]
+    y_train, y_test = y.iloc[train], y.iloc[test]
+    settings = split_record(groups, train, test)
+    settings["n_estimators"] = N_ESTIMATORS
 
     # Fit the imputer and scaler on training features only, then apply the
     # same fitted transform to the test features to avoid data leakage.
@@ -73,14 +75,7 @@ def main() -> None:
             y,
             staged_model,
             staged_preprocessor,
-            {
-                "random_state": RANDOM_STATE,
-                "test_size": TEST_SIZE,
-                "n_estimators": N_ESTIMATORS,
-                "train_rows": len(y_train),
-                "test_rows": len(y_test),
-                "split": "stratified random candidates",
-            },
+            settings,
             metrics(y_test, y_pred, y_proba),
         )
         write_json(staged_metadata, report)

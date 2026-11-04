@@ -33,6 +33,15 @@ FEATURE_SPECS = {
 }
 
 
+FEATURE_HELP = {
+    "koi_period": "Time for one orbit, in days. NASA column: koi_period.",
+    "koi_duration": "How long one transit (dip in brightness) lasts, in hours. NASA column: koi_duration.",
+    "koi_depth": "Size of the brightness dip, in parts per million (ppm). 1,000 ppm = 0.1%. NASA column: koi_depth.",
+    "koi_prad": "Estimated radius compared with Earth: 1 means Earth's radius. NASA column: koi_prad.",
+    "koi_teq": "Estimated equilibrium temperature in kelvin, not a measured surface temperature. NASA column: koi_teq.",
+}
+
+
 class PredictionInputError(ValueError):
     """A visitor supplied an invalid input."""
 
@@ -66,8 +75,15 @@ def predict(*values: float) -> tuple[str, dict[str, float]]:
     """Return the predicted class and per-class probabilities for one candidate."""
     if len(values) != len(FEATURE_COLUMNS):
         raise PredictionInputError("Provide exactly five transit features.")
-    if any(not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in values):
-        raise PredictionInputError("Transit features must be finite, positive numbers.")
+    for col, value in zip(FEATURE_COLUMNS, values):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            label, _, _, _, _, unit = FEATURE_SPECS[col]
+            raise PredictionInputError(f"{label}: enter a positive number in {unit}.")
     model, preprocessor, _ = load_artifacts()
     row = pd.DataFrame([dict(zip(FEATURE_COLUMNS, values))], columns=FEATURE_COLUMNS)
     X = preprocessor.transform(row)
@@ -92,9 +108,14 @@ def predict_for_ui(*values):
         if metadata["training"].get("calibration", {}).get("selected_method", "none") != "none":
             status = " Scores use calibration fitted on training stars."
         else:
-            status = " Scores are uncalibrated."
+            status = " Scores are uncalibrated: an 80% score does not mean an 80% chance that a planet exists."
+        meaning = (
+            "These measurements resemble candidates catalogued as confirmed planets."
+            if prediction == "CONFIRMED"
+            else "These measurements resemble catalogue false positives: signals that may have other causes, such as eclipsing stars."
+        )
         message = (
-            f"Model {metadata['model_version']} · This is a model suggestion, not confirmation of a planet."
+            f"{meaning} This prediction alone cannot confirm or rule out a planet. Model {metadata['model_version']}."
             + status
         )
         if outside:
@@ -103,9 +124,7 @@ def predict_for_ui(*values):
             )
         return "Predicted catalogue class: " + prediction, probabilities, message
     except PredictionInputError as exc:
-        raise gr.Error(
-            "Enter a positive number in every field. If the issue persists, contact the app owner."
-        ) from exc
+        raise gr.Error(str(exc)) from exc
     except Exception as exc:
         logging.exception("Prediction failed")
         raise gr.Error("The model is temporarily unavailable. Please try again later.") from exc
@@ -121,6 +140,17 @@ def build_interface() -> gr.Blocks:
             "probabilities that a planet exists."
         )
 
+        with gr.Accordion("New here? Start with an example", open=True):
+            gr.Markdown(
+                "**Try it:** keep the example values below, or select an example, then press **Classify**. "
+                "These are illustrative values, not measurements of a particular star.\n\n"
+                "**Use your own data:** find a candidate in the **Kepler Objects of Interest (KOI) cumulative table** "
+                "at the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/). "
+                "Copy all five measurements from the **same candidate row**, using the units shown here. "
+                "The NASA column name appears beneath each input. If a measurement is missing, choose another complete row; "
+                "do not enter zero or guess a value. No star ID is needed."
+            )
+
         inputs = []
         with gr.Row():
             for col in FEATURE_COLUMNS:
@@ -133,7 +163,11 @@ def build_interface() -> gr.Blocks:
                         value=default,
                         label=f"{label} ({unit})",
                     )
-                    number = gr.Number(value=default, label=f"{label} ({unit}) – exact value")
+                    number = gr.Number(
+                        value=default,
+                        label=f"{label} ({unit}) – exact value",
+                        info=FEATURE_HELP[col],
+                    )
                     # Keep slider and number box in sync; .input fires only on user edits,
                     # which avoids feedback loops.
                     slider.input(lambda v: v, inputs=slider, outputs=number)
@@ -144,6 +178,12 @@ def build_interface() -> gr.Blocks:
                     )
                     inputs.append(number)
 
+        gr.Examples(
+            examples=[[10, 3, 500, 2.3, 800], [2, 5, 50000, 30, 1600]],
+            inputs=inputs,
+            label="Example inputs (illustrative, not verified objects)",
+        )
+
         with gr.Row():
             predict_button = gr.Button("Classify", variant="primary")
         with gr.Row():
@@ -151,11 +191,6 @@ def build_interface() -> gr.Blocks:
             confidence = gr.Label(label="Catalogue-class scores", num_top_classes=2)
 
         explanation = gr.Markdown()
-        gr.Examples(
-            examples=[[10, 3, 500, 2.3, 800], [2, 5, 50000, 30, 1600]],
-            inputs=inputs,
-            label="Example inputs (illustrative, not verified objects)",
-        )
         predict_button.click(
             fn=predict_for_ui,
             inputs=inputs,

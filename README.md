@@ -13,6 +13,15 @@ held out of training, it reaches **88.4% accuracy** and **ROC-AUC 0.950** on
 1,546 candidates from 1,329 unseen stars. The older candidate-random split scored
 89.7% accuracy but shared 264 stars between training and testing.
 
+## Using the app for the first time
+
+Start with the illustrative values already filled in and press **Classify**.
+Each input explains its meaning, units and NASA column name. For real catalogue
+data, copy all five measurements from one candidate row in the NASA KOI cumulative
+table. Do not substitute zero or guessed numbers for missing measurements.
+The result explains which catalogue class the measurements resemble; it cannot
+confirm or rule out a planet.
+
 ## App preview
 
 ![Kepler classifier showing an illustrative prediction](docs/app-preview.png)

@@ -268,3 +268,20 @@ def test_cached_prediction_keeps_matching_model_details(tmp_path, monkeypatch):
         assert "different-model" not in after[2]
     finally:
         app.load_artifacts.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "values,field",
+    [
+        ((0, 3, 500, 2.3, 800), "Orbital period"),
+        ((10, 3, None, 2.3, 800), "Transit depth"),
+        ((10, 3, 500, True, 800), "Planetary radius"),
+    ],
+)
+def test_input_errors_identify_the_field(values, field):
+    import gradio as gr
+
+    import app
+
+    with pytest.raises(gr.Error, match=field):
+        app.predict_for_ui(*values)

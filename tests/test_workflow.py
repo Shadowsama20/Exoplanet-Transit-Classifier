@@ -84,6 +84,9 @@ def test_train_evaluate_and_predict(tmp_path, monkeypatch):
     import app
     from src import evaluate, train
 
+    monkeypatch.setattr("src.calibration.N_ESTIMATORS", 10)
+    monkeypatch.setattr(train, "N_ESTIMATORS", 10)
+
     model = tmp_path / "model.joblib"
     preprocessor = tmp_path / "preprocessor.joblib"
     monkeypatch.setattr(train, "load_raw", lambda: load_raw(FIXTURE))
@@ -192,6 +195,9 @@ def test_source_digest_mismatch_is_rejected(tmp_path):
 
 def test_failed_training_preserves_previous_bundle(tmp_path, monkeypatch):
     from src import train
+
+    monkeypatch.setattr("src.calibration.N_ESTIMATORS", 10)
+    monkeypatch.setattr(train, "N_ESTIMATORS", 10)
     from src.reporting import write_json
 
     data = tmp_path / "data.csv"

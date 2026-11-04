@@ -9,9 +9,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import joblib
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, roc_auc_score
 
+from src.calibration import fit_models, score
 from src.cli import run
 from src.config import (
     DATA_PATH,
@@ -20,9 +20,8 @@ from src.config import (
     MODELS_DIR,
     N_ESTIMATORS,
     PREPROCESSOR_PATH,
-    RANDOM_STATE,
 )
-from src.data_loader import build_preprocessor, load_groups, load_raw
+from src.data_loader import load_groups, load_raw
 from src.reporting import metrics, provenance, write_json
 from src.splitting import group_split, split_record
 
@@ -40,14 +39,19 @@ def main() -> None:
     settings = split_record(groups, train, test)
     settings["n_estimators"] = N_ESTIMATORS
 
-    # Fit the imputer and scaler on training features only, then apply the
-    # same fitted transform to the test features to avoid data leakage.
-    preprocessor = build_preprocessor()
-    X_train = preprocessor.fit_transform(X_train_raw)
+    baseline, calibrated, preprocessor, calibration = fit_models(
+        X_train_raw, y_train, groups.iloc[train]
+    )
+    model = calibrated if calibration["selected_method"] == "sigmoid" else baseline
+    settings["calibration"] = calibration
     X_test = preprocessor.transform(X_test_raw)
-
-    model = RandomForestClassifier(n_estimators=N_ESTIMATORS, random_state=RANDOM_STATE, n_jobs=-1)
-    model.fit(X_train, y_train)
+    comparison = {
+        "raw": score(baseline, X_test_raw, y_test),
+        "sigmoid": score(calibrated, X_test_raw, y_test),
+        "selected_method": calibration["selected_method"],
+        "selection_uses_outer_test": False,
+    }
+    logger.info("Training-only calibration selection: %s", calibration["selected_method"])
 
     y_pred = model.predict(X_test)
     y_proba = model.predict_proba(X_test)[:, 1]
@@ -77,6 +81,14 @@ def main() -> None:
             staged_preprocessor,
             settings,
             metrics(y_test, y_pred, y_proba),
+        )
+        report["calibration_comparison"] = comparison
+        report["feature_ranges"] = {
+            c: {"min": float(X_train_raw[c].min()), "max": float(X_train_raw[c].max())}
+            for c in X.columns
+        }
+        report["limitations"][1] = (
+            "Catalogue-class scores do not measure the probability that a planet exists. Calibration is assessed on one fixed holdout."
         )
         write_json(staged_metadata, report)
         staged_model.replace(MODEL_PATH)

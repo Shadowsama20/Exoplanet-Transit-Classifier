@@ -110,7 +110,7 @@ file; the mock file is only for experiments and tests.
   `GroupShuffleSplit` holds out 20% of distinct stars, not exactly 20% of rows;
   class proportions can differ between training and testing. Star IDs never enter the model.
 - The RandomForest uses 300 trees. Feature importance is the mean decrease in impurity.
-- Predictions in `app.py` are probabilities from the same model; they are not
+- Predictions in `app.py` are catalogue-class scores from the same model; they are not
   calibrated scientific claims about a specific star.
 
 ## License
@@ -200,8 +200,12 @@ before loading artifacts. Retrain to migrate older artifacts without metadata.
 
 Evaluation rejects changed data or mismatched artifacts. It writes `results/metrics.json`
 with class metrics, confusion matrix, Brier score, log loss, majority-class baseline,
-and a duplicate-row audit. `results/calibration.png` visualizes score reliability;
-it does not calibrate the model. Star-grouped validation is implemented; independent
+a duplicate-row audit, and the raw-versus-sigmoid calibration comparison. `results/calibration.png` visualizes score reliability;
+it displays the selected model. Training now evaluates five-fold sigmoid calibration
+using a training-only assessment split; it is adopted only if Brier score improves
+without worsening log loss. The current data failed that rule, so scores remain
+uncalibrated. See [calibration review](docs/CALIBRATION.md).
+Star-grouped validation is implemented; independent
 external validation and uncertainty estimates remain future work.
 
 Run `make fetch train evaluate compare` to reproduce the grouped evaluation and
@@ -211,3 +215,7 @@ falling back to a random split. Evaluation verifies the stored holdout row posit
 and star membership hashes. See [split comparison](docs/VALIDATION.md).
 
 See [Render deployment](docs/DEPLOYMENT.md) and [contribution guidance](CONTRIBUTING.md).
+
+Calibration preprocessing is fitted inside each star-grouped fold. The separate
+preprocessor artifact is an identity adapter; the model file contains the full
+preprocessing pipeline. Keep both files and metadata together when deploying.

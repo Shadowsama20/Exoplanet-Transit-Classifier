@@ -15,7 +15,7 @@ In Render, open the connected web service and check:
 - Health check path: `/`.
 
 Render supplies `PORT`; the app binds to it on `0.0.0.0`. No API keys are needed.
-The build check verifies the model, preprocessor, and metadata match. Only load
+The build check verifies the model, preprocessor, and metadata match, including the internal preprocessing pipeline. Only load
 trusted joblib files: these files can execute code when loaded.
 
 `render.yaml` provides the same settings for a new Blueprint service. Adding that

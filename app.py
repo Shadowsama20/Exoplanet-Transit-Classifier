@@ -89,7 +89,14 @@ def predict_for_ui(*values):
             for c, v in zip(FEATURE_COLUMNS, values)
             if not metadata["feature_ranges"][c]["min"] <= v <= metadata["feature_ranges"][c]["max"]
         ]
-        message = f"Model {metadata['model_version']} · This is a model suggestion, not confirmation of a planet."
+        if metadata["training"].get("calibration", {}).get("selected_method") == "sigmoid":
+            status = " Scores use calibration fitted on training stars."
+        else:
+            status = " Scores are uncalibrated."
+        message = (
+            f"Model {metadata['model_version']} · This is a model suggestion, not confirmation of a planet."
+            + status
+        )
         if outside:
             message += (
                 " Outside the training range: " + ", ".join(outside) + ". Interpret cautiously."
@@ -110,7 +117,7 @@ def build_interface() -> gr.Blocks:
             "# Kepler Transit Classifier\n"
             "Enter the five transit features for one candidate. The model predicts "
             "which catalogue class the candidate resembles: **CONFIRMED** or **FALSE POSITIVE**. "
-            "This educational tool cannot confirm a new planet. Scores are not calibrated "
+            "This educational tool cannot confirm a new planet. Scores are estimates of catalogue classes, not "
             "probabilities that a planet exists."
         )
 
@@ -141,7 +148,7 @@ def build_interface() -> gr.Blocks:
             predict_button = gr.Button("Classify", variant="primary")
         with gr.Row():
             prediction_box = gr.Textbox(label="Prediction", interactive=False)
-            confidence = gr.Label(label="Model scores (uncalibrated)", num_top_classes=2)
+            confidence = gr.Label(label="Catalogue-class scores", num_top_classes=2)
 
         explanation = gr.Markdown()
         gr.Examples(

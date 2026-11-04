@@ -10,8 +10,8 @@ other telescopes, future surveys, or decisions about individual stars.
 
 ## Model and data
 
-- Model version: `5411201b1056` (first 12 characters of model SHA-256).
-- Training time (UTC): `2026-11-04T16:42:52.867727+00:00`.
+- Model version: `6b1d98c66e37` (first 12 characters of model SHA-256).
+- Training time (UTC): `2026-11-04T17:26:29.961984+00:00`.
 - Source: NASA Exoplanet Archive cumulative KOI table; confirmed and false-positive rows only.
 - Label mapping: 1 = CONFIRMED; 0 = FALSE POSITIVE. Unlabelled candidates are excluded.
 - Rows: 7,587 (2,748 confirmed; 4,839 false positive).
@@ -73,8 +73,11 @@ estimates remain future work. Do not tune settings using these holdout results.
 
 The model scores are uncalibrated. A score of 90% does not establish a 90% chance
 that a planet exists. `make evaluate` produces a calibration plot, Brier score,
-and log loss to help review score reliability; it does not fit a calibration model.
-If calibration is added, fit it inside training folds, preserving the held-out set.
+and log loss to help review score reliability. A five-fold star-grouped sigmoid
+calibrator was fitted and assessed using training data only. It improved log loss
+but worsened Brier score, so the predeclared adoption rule retained raw scores.
+See [calibration review](CALIBRATION.md) for the exact policy, metrics and leakage
+checks. No calibration method was selected using the outer holdout.
 
 ## Operation and maintenance
 

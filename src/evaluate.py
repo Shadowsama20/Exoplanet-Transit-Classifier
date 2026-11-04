@@ -21,6 +21,7 @@ matplotlib.use("Agg")  # render to files; no display needed
 import matplotlib.pyplot as plt  # noqa: E402
 from sklearn.metrics import RocCurveDisplay, roc_auc_score  # noqa: E402
 
+from src.calibration import forest_importances
 from src.cli import run
 from src.config import (  # noqa: E402
     DATA_PATH,
@@ -77,6 +78,7 @@ def main() -> None:
         "train_stars": record["train_stars"],
         "test_stars": record["test_stars"],
     }
+    scores["calibration_comparison"] = metadata.get("calibration_comparison")
     scores["model_version"] = metadata["model_version"]
     scores["dataset_sha256"] = metadata["dataset"]["sha256"]
     scores["majority_class_accuracy"] = float(y_test.value_counts(normalize=True).max())
@@ -85,8 +87,8 @@ def main() -> None:
     from sklearn.calibration import CalibrationDisplay
 
     fig, ax = plt.subplots(figsize=(6, 6))
-    CalibrationDisplay.from_predictions(y_test, y_proba, n_bins=10, ax=ax)
-    ax.set_title("Reliability of uncalibrated model scores")
+    CalibrationDisplay.from_predictions(y_test, y_proba, n_bins=10, ax=ax, name="Selected model")
+    ax.set_title("Reliability of selected catalogue-class scores")
     fig.tight_layout()
     fig.savefig(RESULTS_DIR / "calibration.png", dpi=150)
     plt.close(fig)
@@ -103,7 +105,7 @@ def main() -> None:
 
     # Feature importance. The preprocessor keeps column order, so the importances
     # line up with FEATURE_COLUMNS.
-    importances = pd.Series(model.feature_importances_, index=FEATURE_COLUMNS).sort_values()
+    importances = pd.Series(forest_importances(model), index=FEATURE_COLUMNS).sort_values()
     fig, ax = plt.subplots(figsize=(7, 4))
     importances.plot.barh(ax=ax, color="steelblue")
     ax.set_xlabel("Importance (mean decrease in impurity)")

@@ -46,9 +46,9 @@ with the training-set median.
 ```
 scripts/fetch_nasa_kepler.py  ->  data/kepler_data.csv
                                   (NASA Exoplanet Archive KOI table, CONFIRMED / FALSE POSITIVE only)
-src/data_loader.py            ->  load, impute (median), scale (StandardScaler)
-src/train.py                  ->  80/20 split by star ID, fit preprocessor on train,
-                                  train RandomForest, save to models/
+src/data_loader.py            ->  load and validate; define median imputer + StandardScaler
+src/train.py                  ->  hold out 20% of stars, fit imputer, scaler and
+                                  RandomForest on training stars only, save to models/
 src/evaluate.py               ->  test-set metrics, ROC curve, feature importance -> results/
 app.py                        ->  Gradio web UI for single-candidate predictions
 ```
@@ -58,7 +58,7 @@ app.py                        ->  Gradio web UI for single-candidate predictions
 ```
 scripts/fetch_nasa_kepler.py      Downloads and cleans the real KOI data
 scripts/generate_mock_kepler.py   Synthetic data generator (offline fallback)
-src/data_loader.py                Loading, imputation and scaling
+src/data_loader.py                Loading, validation and preprocessor definition
 src/train.py                      Training and evaluation metrics
 src/evaluate.py                   Charts for the saved model
 app.py                            Gradio interface
@@ -102,12 +102,12 @@ python app.py
 
 Run package commands with `python -m` from the project root so imports are consistent.
 
-To inspect the scaled feature summary, run `python -m src.data_loader`.
+To inspect the raw feature, missing-value and label summary, run `python -m src.data_loader`.
 
 ### Offline fallback
 
 `scripts/generate_mock_kepler.py` produces a synthetic dataset with the same
-columns. It writes to `data/mock_kepler_data.csv`, so it never touches the real
+columns, including synthetic `kepid` star IDs. It writes to `data/mock_kepler_data.csv`, so it never touches the real
 `data/kepler_data.csv`. The training and evaluation scripts still read the real
 file; the mock file is only for experiments and tests.
 

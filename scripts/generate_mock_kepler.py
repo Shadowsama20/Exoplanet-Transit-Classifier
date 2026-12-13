@@ -7,6 +7,10 @@ Features (named after the Kepler KOI table columns):
     koi_prad     planetary radius [Earth radii]
     koi_teq      equilibrium temperature [K]
 
+Star ID:
+    kepid  synthetic star identifier; many stars host several candidates,
+           so the star-grouped split is exercised as on the real catalogue
+
 Target:
     label  1 = CONFIRMED, 0 = FALSE POSITIVE
 
@@ -75,7 +79,10 @@ def generate(n: int, rng: np.random.Generator) -> pd.DataFrame:
         mask = rng.random(n) < MISSING_RATE
         df.loc[mask, col] = np.nan
 
-    return df.round(4)
+    df = df.round(4)
+    # Drawn after all features so earlier seeded values stay unchanged.
+    df.insert(len(feature_cols), "kepid", 10_000_000 + rng.integers(0, n // 2, size=n))
+    return df
 
 
 def main() -> None:

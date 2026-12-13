@@ -89,3 +89,17 @@ def test_comparison_records_overlapping_candidate_split(monkeypatch):
     assert report["star_grouped"]["shared_stars"] == 0
     assert report["candidate_random"]["shared_stars"] > 0
     assert report["star_grouped"]["test_rows"] > 0
+
+
+def test_mock_dataset_supports_star_grouped_training(tmp_path):
+    from scripts.generate_mock_kepler import generate
+
+    frame = generate(400, np.random.default_rng(0))
+    path = tmp_path / "mock.csv"
+    frame.to_csv(path, index=False)
+    X, y = load_raw(path)
+    groups = load_groups(path, index=X.index)
+    train, test = group_split(X, y, groups)
+    assert "kepid" not in X.columns
+    assert groups.nunique() < len(groups)  # some stars host several candidates
+    assert not set(groups.iloc[train]) & set(groups.iloc[test])

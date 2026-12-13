@@ -285,3 +285,11 @@ def test_input_errors_identify_the_field(values, field):
 
     with pytest.raises(gr.Error, match=field):
         app.predict_for_ui(*values)
+
+
+def test_input_controls_cannot_produce_rejected_values():
+    import app
+
+    for col in FEATURE_COLUMNS:
+        _, low, high, _, default, _ = app.FEATURE_SPECS[col]
+        assert 0 < low <= default <= high

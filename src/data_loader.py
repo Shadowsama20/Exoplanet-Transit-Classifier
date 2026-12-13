@@ -1,4 +1,4 @@
-"""Load the Kepler transit dataset, impute missing values and scale features."""
+"""Load the Kepler transit dataset and build the training-only preprocessor."""
 
 from pathlib import Path
 
@@ -68,27 +68,15 @@ def build_preprocessor() -> Pipeline:
     )
 
 
-def load_kepler_data(
-    path: str | Path = DEFAULT_PATH,
-) -> tuple[pd.DataFrame, pd.Series, Pipeline]:
-    """Load, impute and scale the dataset.
-
-    Returns
-    -------
-    X : DataFrame of imputed, scaled features (columns = FEATURE_COLUMNS)
-    y : Series of binary labels (1 = CONFIRMED, 0 = FALSE POSITIVE)
-    preprocessor : fitted Pipeline, reusable on new data via .transform()
-    """
-    X_raw, y = load_raw(path)
-
-    preprocessor = build_preprocessor()
-    X_scaled = preprocessor.fit_transform(X_raw)
-
-    X = pd.DataFrame(X_scaled, columns=FEATURE_COLUMNS, index=X_raw.index)
-    return X, y, preprocessor
+def summarize() -> None:
+    """Print a raw summary; fitting a preprocessor here would use rows later held out."""
+    X, y = load_raw()
+    print(X.describe().round(3).to_string())
+    print(X.isna().sum().rename("missing").to_string())
+    print(y.value_counts().to_string())
 
 
 if __name__ == "__main__":
-    X, y, _ = load_kepler_data()
-    print(X.describe().round(3).to_string())
-    print(y.value_counts().to_string())
+    from src.cli import run
+
+    run(summarize)

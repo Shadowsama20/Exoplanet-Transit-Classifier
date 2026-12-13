@@ -109,7 +109,8 @@ def provenance(data_path, X, y, model_path, preprocessor_path, settings, scores)
         },
         "limitations": [
             "A star-disjoint catalogue holdout is not independent telescope or external validation.",
-            "Probabilities are uncalibrated model scores, not discovery confidence.",
+            "Catalogue-class scores do not measure the probability that a planet exists. "
+            "Calibration is assessed on one fixed holdout.",
             "KOI catalogue features and labels may encode selection effects.",
         ],
     }

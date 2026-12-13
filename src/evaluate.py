@@ -1,7 +1,10 @@
 """Evaluate the saved RandomForest on the held-out test split.
 
 Loads models/random_forest.joblib and models/preprocessor.joblib, recreates the
-same 80/20 split used in train.py, and writes two charts to results/:
+star-grouped split used in train.py (20% of stars held out), checks it matches the
+recorded split, and writes to results/:
+    metrics.json             test-set metrics and leakage audit
+    calibration.png          reliability diagram of the selected model's scores
     roc_curve.png            ROC curve with AUC in the legend
     feature_importance.png   RandomForest impurity-based feature importances
 

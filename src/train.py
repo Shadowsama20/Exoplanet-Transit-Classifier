@@ -86,9 +86,6 @@ def main() -> None:
             c: {"min": float(X_train_raw[c].min()), "max": float(X_train_raw[c].max())}
             for c in X.columns
         }
-        report["limitations"][1] = (
-            "Catalogue-class scores do not measure the probability that a planet exists. Calibration is assessed on one fixed holdout."
-        )
         write_json(staged_metadata, report)
         staged_model.replace(MODEL_PATH)
         staged_preprocessor.replace(PREPROCESSOR_PATH)

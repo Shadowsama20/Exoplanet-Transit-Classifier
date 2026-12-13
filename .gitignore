@@ -1,7 +1,7 @@
 # Virtual environment
 .venv/
 
-# Generated datasets (regenerate with scripts/generate_mock_kepler.py)
+# Downloaded and synthetic datasets (python -m scripts.fetch_nasa_kepler; scripts/generate_mock_kepler.py)
 data/*
 !data/.gitkeep
 

@@ -11,7 +11,7 @@ other telescopes, future surveys, or decisions about individual stars.
 ## Model and data
 
 - Model version: `6b1d98c66e37` (first 12 characters of model SHA-256).
-- Training time (UTC): `2026-11-04T17:32:08.015981+00:00`.
+- Training time (UTC): `2026-12-13T23:32:20.600250+00:00`.
 - Source: NASA Exoplanet Archive cumulative KOI table; confirmed and false-positive rows only.
 - Label mapping: 1 = CONFIRMED; 0 = FALSE POSITIVE. Unlabelled candidates are excluded.
 - Rows: 7,587 (2,748 confirmed; 4,839 false positive).
@@ -24,8 +24,8 @@ other telescopes, future surveys, or decisions about individual stars.
 
 Exact download URL, query, timestamp, data hash, code/source hashes, library versions,
 model hashes, missing-value counts, and split settings are in
-[`models/metadata.json`](../models/metadata.json). Training was run from a modified
-working tree; its source hashes identify the actual training code. An unchanged
+[`models/metadata.json`](../models/metadata.json). Training was run from a clean
+checkout of commit `a78c4f2`, and the source hashes identify the same code. An unchanged
 seed and data do not guarantee identical artifacts across library versions.
 
 ## Held-out results
